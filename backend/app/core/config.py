@@ -1,0 +1,61 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Configuración global de la aplicación, leída de variables de entorno."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    environment: str = "dev"
+    log_level: str = "INFO"
+
+    database_url: str = "postgresql+asyncpg://rhconnect:rhconnect@localhost:5433/rhconnect"
+    # URL con rol dueño del esquema; solo la usan las migraciones Alembic.
+    database_admin_url: str | None = None
+    redis_url: str = "redis://localhost:6379/0"
+
+    # URL interna (red docker) para llamadas backend → keycloak (JWKS).
+    keycloak_server_url: str = "http://localhost:8081"
+    keycloak_realm: str = "rh-connect"
+    # Issuer público tal como aparece en los tokens emitidos al navegador.
+    keycloak_issuer: str = "http://localhost:8081/realms/rh-connect"
+    keycloak_audience: str = "rh-connect-api"
+    # Client confidencial con service account (manage-users) para aprovisionar
+    # usuarios vía Keycloak Admin API.
+    keycloak_admin_client_id: str = "rh-connect-api"
+    keycloak_admin_client_secret: str = "dev-api-secret"
+
+    # Storage S3/MinIO. El endpoint interno lo usa el backend (red docker);
+    # el público firma URLs presignadas que abre el navegador del usuario.
+    s3_endpoint_url: str = "http://localhost:9000"
+    s3_public_endpoint_url: str = "http://localhost:9000"
+    s3_access_key: str = "minioadmin"
+    s3_secret_key: str = "minioadmin"
+    s3_documents_bucket: str = "documents"
+
+    # IA (Claude API). Sin API key los jobs de IA fallan con error claro;
+    # el resto de la plataforma funciona normal.
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-4-8"
+    ai_max_tokens: int = 16000
+
+    # Acceso del candidato por enlace mágico (JWT propio, fuera de Keycloak).
+    candidate_jwt_secret: str = "dev-candidate-jwt-secret-change-me"
+    candidate_jwt_ttl_minutes: int = 15
+    candidate_portal_base_url: str = "http://localhost:5173/portal"
+
+    cors_origins: list[str] = ["http://localhost:5173"]
+
+    @property
+    def keycloak_jwks_url(self) -> str:
+        return (
+            f"{self.keycloak_server_url}/realms/{self.keycloak_realm}"
+            "/protocol/openid-connect/certs"
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

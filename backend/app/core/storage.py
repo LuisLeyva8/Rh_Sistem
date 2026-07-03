@@ -1,0 +1,88 @@
+"""Puerto de storage de objetos (S3/MinIO), mismo patrón que
+IdentityAdminPort: Protocol como puerto, implementación MinIO detrás, fake
+en tests. El cliente `minio` es síncrono: cada llamada corre en threadpool.
+"""
+import io
+from datetime import timedelta
+from functools import lru_cache
+from typing import Protocol
+from urllib.parse import urlparse
+
+import anyio.to_thread
+from minio import Minio
+
+from app.core.config import Settings, get_settings
+
+
+class StoragePort(Protocol):
+    async def put_object(self, key: str, data: bytes, content_type: str) -> None: ...
+
+    async def get_object(self, key: str) -> bytes: ...
+
+    async def presigned_get_url(self, key: str, *, filename: str) -> str: ...
+
+    async def remove_object(self, key: str) -> None: ...
+
+
+def _client(endpoint_url: str, settings: Settings) -> Minio:
+    parsed = urlparse(endpoint_url)
+    return Minio(
+        parsed.netloc,
+        access_key=settings.s3_access_key,
+        secret_key=settings.s3_secret_key,
+        secure=parsed.scheme == "https",
+    )
+
+
+class MinioStorage:
+    """Bucket de documentos. Sube/borra contra el endpoint interno (red
+    docker); las URLs presignadas se firman contra el endpoint público para
+    que el navegador pueda abrirlas."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._bucket = settings.s3_documents_bucket
+        self._internal = _client(settings.s3_endpoint_url, settings)
+        self._public = _client(settings.s3_public_endpoint_url, settings)
+
+    async def put_object(self, key: str, data: bytes, content_type: str) -> None:
+        await anyio.to_thread.run_sync(
+            lambda: self._internal.put_object(
+                self._bucket, key, io.BytesIO(data), len(data), content_type=content_type
+            )
+        )
+
+    async def get_object(self, key: str) -> bytes:
+        def _read() -> bytes:
+            response = self._internal.get_object(self._bucket, key)
+            try:
+                return bytes(response.read())
+            finally:
+                response.close()
+                response.release_conn()
+
+        return await anyio.to_thread.run_sync(_read)
+
+    async def presigned_get_url(self, key: str, *, filename: str) -> str:
+        return await anyio.to_thread.run_sync(
+            lambda: self._public.presigned_get_object(
+                self._bucket,
+                key,
+                expires=timedelta(minutes=15),
+                response_headers={
+                    "response-content-disposition": f'attachment; filename="{filename}"'
+                },
+            )
+        )
+
+    async def remove_object(self, key: str) -> None:
+        await anyio.to_thread.run_sync(lambda: self._internal.remove_object(self._bucket, key))
+
+
+@lru_cache
+def _default_storage() -> MinioStorage:
+    return MinioStorage(get_settings())
+
+
+def get_storage() -> StoragePort:
+    """Dependencia FastAPI; los tests la sobreescriben con un fake."""
+    return _default_storage()

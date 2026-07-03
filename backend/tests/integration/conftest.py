@@ -1,0 +1,182 @@
+"""Fixtures de integración: Postgres real (compose expone :5432) + Keycloak falso.
+
+Si Postgres no está disponible, los tests se saltan (permite correr la suite
+unitaria sin docker).
+"""
+import socket
+from collections.abc import AsyncIterator
+from typing import Any
+from uuid import UUID, uuid4
+
+import asyncpg
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.core.keycloak_admin import get_keycloak_admin
+from app.core.security.dependencies import CurrentTenantId
+from app.core.storage import get_storage
+from app.db.base import Base
+from app.db.session import get_platform_session, get_tenant_scoped_session
+
+# Registrar los modelos en Base.metadata antes de create_all.
+from app.modules.candidate_portal import models as _portal_models  # noqa: F401
+from app.modules.candidate_portal.security import CurrentCandidate, get_portal_session
+from app.modules.candidates import models as _candidates_models  # noqa: F401
+from app.modules.documents import models as _documents_models  # noqa: F401
+from app.modules.psychometrics import models as _psychometrics_models  # noqa: F401
+from app.modules.rules import models as _rules_models  # noqa: F401
+from app.modules.tenants import models as _tenants_models  # noqa: F401
+from app.modules.users import models as _users_models  # noqa: F401
+from app.modules.vacancies import models as _vacancies_models  # noqa: F401
+from app.modules.workflows import models as _workflows_models  # noqa: F401
+
+PG_HOST = "localhost"
+PG_PORT = 5433  # puerto publicado por docker compose (5433 -> 5432 interno)
+PG_USER = "rhconnect"
+PG_PASSWORD = "rhconnect"
+TEST_DB = "rhconnect_test"
+TEST_DB_URL = f"postgresql+asyncpg://{PG_USER}:{PG_PASSWORD}@{PG_HOST}:{PG_PORT}/{TEST_DB}"
+
+_db_prepared = False
+
+
+def _postgres_reachable() -> bool:
+    try:
+        with socket.create_connection((PG_HOST, PG_PORT), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _require_postgres() -> None:
+    if not _postgres_reachable():
+        pytest.skip("Postgres no disponible en localhost:5433 (levanta docker compose)")
+
+
+@pytest.fixture
+async def db_sessionmaker() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    global _db_prepared
+    if not _db_prepared:
+        conn = await asyncpg.connect(
+            host=PG_HOST, port=PG_PORT, user=PG_USER, password=PG_PASSWORD, database="postgres"
+        )
+        await conn.execute(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
+        await conn.execute(f"CREATE DATABASE {TEST_DB}")
+        await conn.close()
+
+        setup_engine = create_async_engine(TEST_DB_URL)
+        async with setup_engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        await setup_engine.dispose()
+        _db_prepared = True
+
+    engine = create_async_engine(TEST_DB_URL)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "TRUNCATE document, candidate_access_token, psychometric_result, "
+                "psychometric_test, "
+                "rule_execution_log, rule, workflow_instance_step, workflow_instance, "
+                "workflow_template_block, workflow_template, "
+                "candidate_note, candidate_state_history, candidate, vacancy, "
+                "app_user, tenant, subscription_plan CASCADE"
+            )
+        )
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    yield maker
+    await engine.dispose()
+
+
+class FakeIdentityAdmin:
+    """Doble de Keycloak Admin API: registra llamadas, no toca la red."""
+
+    def __init__(self) -> None:
+        self.created: list[dict[str, Any]] = []
+        self.deleted: list[str] = []
+        self.enabled_calls: list[tuple[str, bool]] = []
+        self.password_resets: list[tuple[str, str, bool]] = []
+
+    async def create_user(self, **kwargs: Any) -> str:
+        user_id = str(uuid4())
+        self.created.append({"id": user_id, **kwargs})
+        return user_id
+
+    async def set_user_enabled(self, user_id: str, enabled: bool) -> None:
+        self.enabled_calls.append((user_id, enabled))
+
+    async def reset_password(self, user_id: str, password: str, temporary: bool) -> None:
+        self.password_resets.append((user_id, password, temporary))
+
+    async def delete_user(self, user_id: str) -> None:
+        self.deleted.append(user_id)
+
+
+@pytest.fixture
+def fake_identity() -> FakeIdentityAdmin:
+    return FakeIdentityAdmin()
+
+
+class FakeStorage:
+    """Doble del puerto de storage: objetos en memoria, sin MinIO real."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, tuple[bytes, str]] = {}
+
+    async def put_object(self, key: str, data: bytes, content_type: str) -> None:
+        self.objects[key] = (data, content_type)
+
+    async def presigned_get_url(self, key: str, *, filename: str) -> str:
+        return f"http://fake-storage/{key}?filename={filename}"
+
+    async def remove_object(self, key: str) -> None:
+        self.objects.pop(key, None)
+
+
+@pytest.fixture
+def fake_storage() -> FakeStorage:
+    return FakeStorage()
+
+
+@pytest.fixture
+def extra_overrides(
+    db_sessionmaker: async_sessionmaker[AsyncSession],
+    fake_identity: FakeIdentityAdmin,
+    fake_storage: FakeStorage,
+) -> dict[Any, Any]:
+    async def _platform_session() -> AsyncIterator[AsyncSession]:
+        async with db_sessionmaker() as session:
+            async with session.begin():
+                await session.execute(text("SELECT set_config('app.bypass_rls', 'on', true)"))
+                yield session
+
+    async def _tenant_scoped_session(tenant_id: CurrentTenantId) -> AsyncIterator[AsyncSession]:
+        async with db_sessionmaker() as session:
+            async with session.begin():
+                await session.execute(
+                    text("SELECT set_config('app.current_tenant', :tenant_id, true)"),
+                    {"tenant_id": str(tenant_id)},
+                )
+                yield session
+
+    async def _portal_session(auth: CurrentCandidate) -> AsyncIterator[AsyncSession]:
+        async with db_sessionmaker() as session:
+            async with session.begin():
+                await session.execute(
+                    text("SELECT set_config('app.current_tenant', :tenant_id, true)"),
+                    {"tenant_id": str(auth.tenant_id)},
+                )
+                yield session
+
+    return {
+        get_platform_session: _platform_session,
+        get_tenant_scoped_session: _tenant_scoped_session,
+        get_portal_session: _portal_session,
+        get_keycloak_admin: lambda: fake_identity,
+        get_storage: lambda: fake_storage,
+    }
+
+
+def tenant_uuid(value: str) -> UUID:
+    return UUID(value)

@@ -1,0 +1,55 @@
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, ForeignKey, Numeric, Text, text, true
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, TimestampMixin
+
+
+class TenantStatus(StrEnum):
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+    BLOCKED_PAYMENT = "blocked_payment"
+    CANCELLED = "cancelled"
+
+
+class SubscriptionPlan(TimestampMixin, Base):
+    __tablename__ = "subscription_plan"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(Text, unique=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    # Límites del plan: max_users, max_vacancies, ai_tokens_month, storage_gb...
+    limits: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
+    price_monthly: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
+
+
+class Tenant(TimestampMixin, Base):
+    __tablename__ = "tenant"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(Text, unique=True)
+    legal_name: Mapped[str | None] = mapped_column(Text)
+    logo_url: Mapped[str | None] = mapped_column(Text)
+    plan_id: Mapped[UUID] = mapped_column(ForeignKey("subscription_plan.id", ondelete="RESTRICT"))
+    status: Mapped[TenantStatus] = mapped_column(
+        SAEnum(TenantStatus, name="tenant_status", values_callable=lambda e: [m.value for m in e]),
+        default=TenantStatus.ACTIVE,
+        server_default="active",
+    )
+    subscription_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Configuración por empresa: pesos de ranking, branding, visibilidad
+    # del portal de candidato, etc.
+    settings: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )

@@ -1,0 +1,110 @@
+"""Análisis de CV con Claude (corre en el worker arq, nunca en el request).
+
+Toma el CV más reciente del candidato (PDF en MinIO), lo manda como documento
+nativo junto con el contexto de la vacante y llena `ai_summary`,
+`ai_match_score` y `ai_match_explanation`. La IA recomienda; la decisión
+siempre es del equipo de RH.
+"""
+from __future__ import annotations
+
+from decimal import Decimal
+from uuid import UUID
+
+import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.storage import StoragePort
+from app.modules.ai.llm import LLMPort
+from app.modules.ai.models import AiOperation, TenantUsageMetric
+from app.modules.ai.prompts import CV_ANALYSIS_PROMPT, render_prompt
+from app.modules.ai.repository import UsageMetricRepository
+from app.modules.ai.schemas import CV_ANALYSIS_SCHEMA, CvAnalysis
+from app.modules.candidates.repository import CandidateRepository
+from app.modules.documents.models import DocumentType
+from app.modules.documents.repository import DocumentRepository
+from app.modules.vacancies.repository import VacancyRepository
+
+logger = structlog.get_logger(__name__)
+
+CV_ANALYSIS_SYSTEM = (
+    "Eres un analista senior de reclutamiento técnico. Evalúas CVs contra "
+    "vacantes con criterio estricto y justificas cada conclusión. Respondes "
+    "solo con el JSON pedido."
+)
+
+
+async def find_latest_cv_key(
+    session: AsyncSession, tenant_id: UUID, candidate_id: UUID
+) -> str | None:
+    documents = await DocumentRepository(session).list_by_candidate(tenant_id, candidate_id)
+    for document in documents:  # ya viene ordenado por created_at desc
+        if document.doc_type == DocumentType.CV and document.content_type == "application/pdf":
+            return document.object_key
+    return None
+
+
+async def run_cv_analysis(
+    session: AsyncSession,
+    storage: StoragePort,
+    llm: LLMPort,
+    *,
+    tenant_id: UUID,
+    candidate_id: UUID,
+) -> bool:
+    """Devuelve True si analizó; False si faltan insumos (sin CV, candidato
+    inexistente) — eso no es un error del job."""
+    candidates = CandidateRepository(session)
+    candidate = await candidates.get(tenant_id, candidate_id)
+    if candidate is None:
+        logger.warning("cv_analysis_candidate_missing", candidate_id=str(candidate_id))
+        return False
+    vacancy = await VacancyRepository(session).get(tenant_id, candidate.vacancy_id)
+    if vacancy is None:
+        logger.warning("cv_analysis_vacancy_missing", candidate_id=str(candidate_id))
+        return False
+    cv_key = await find_latest_cv_key(session, tenant_id, candidate_id)
+    if cv_key is None:
+        logger.info("cv_analysis_skipped_no_cv", candidate_id=str(candidate_id))
+        return False
+
+    pdf_bytes = await storage.get_object(cv_key)
+    prompt = render_prompt(
+        CV_ANALYSIS_PROMPT,
+        title=vacancy.title,
+        seniority=vacancy.seniority.value,
+        description=vacancy.description,
+        requirements=vacancy.requirements or "No especificados",
+        technologies=", ".join(vacancy.technologies) or "No especificadas",
+        competencies=", ".join(vacancy.competencies) or "No especificadas",
+    )
+    result = await llm.generate_structured(
+        system=CV_ANALYSIS_SYSTEM,
+        user_text=prompt,
+        schema=CV_ANALYSIS_SCHEMA,
+        document_pdf=pdf_bytes,
+    )
+    analysis = CvAnalysis.model_validate(result.data)
+
+    candidate.ai_summary = analysis.summary.model_dump()
+    candidate.ai_match_score = Decimal(str(round(analysis.match_score, 2)))
+    candidate.ai_match_explanation = analysis.match_explanation
+
+    usage = UsageMetricRepository(session)
+    usage.add(
+        TenantUsageMetric(
+            tenant_id=tenant_id,
+            operation=AiOperation.CV_ANALYSIS,
+            model=result.model,
+            prompt_version=CV_ANALYSIS_PROMPT,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+            resource_id=candidate_id,
+        )
+    )
+    await usage.flush()
+    logger.info(
+        "cv_analysis_completed",
+        candidate_id=str(candidate_id),
+        match_score=str(candidate.ai_match_score),
+    )
+    return True

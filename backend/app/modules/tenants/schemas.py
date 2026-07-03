@@ -1,0 +1,69 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.modules.tenants.models import TenantStatus
+
+
+class PlanCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: str | None = None
+    limits: dict[str, Any] = Field(default_factory=dict)
+    price_monthly: Decimal | None = Field(default=None, ge=0)
+    is_active: bool = True
+
+
+class PlanUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    description: str | None = None
+    limits: dict[str, Any] | None = None
+    price_monthly: Decimal | None = Field(default=None, ge=0)
+    is_active: bool | None = None
+
+
+class PlanRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    description: str | None
+    limits: dict[str, Any]
+    price_monthly: Decimal | None
+    is_active: bool
+    created_at: datetime
+
+
+class TenantCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    legal_name: str | None = None
+    logo_url: str | None = None
+    plan_id: UUID
+    subscription_expires_at: datetime | None = None
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+
+class TenantUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    legal_name: str | None = None
+    logo_url: str | None = None
+    plan_id: UUID | None = None
+    status: TenantStatus | None = None
+    subscription_expires_at: datetime | None = None
+    settings: dict[str, Any] | None = None
+
+
+class TenantRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    legal_name: str | None
+    logo_url: str | None
+    plan_id: UUID
+    status: TenantStatus
+    subscription_expires_at: datetime | None
+    settings: dict[str, Any]
+    created_at: datetime

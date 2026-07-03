@@ -1,0 +1,28 @@
+from typing import Protocol
+from uuid import UUID
+
+
+class IdentityAdminPort(Protocol):
+    """Puerto hacia el proveedor de identidad (Keycloak en producción).
+
+    UserService depende de esta abstracción, no del cliente concreto,
+    para poder sustituirla por un fake en tests.
+    """
+
+    async def create_user(
+        self,
+        *,
+        email: str,
+        first_name: str,
+        last_name: str,
+        realm_role: str,
+        password: str,
+        temporary_password: bool,
+        tenant_id: UUID | None,
+    ) -> str: ...
+
+    async def set_user_enabled(self, user_id: str, enabled: bool) -> None: ...
+
+    async def reset_password(self, user_id: str, password: str, temporary: bool) -> None: ...
+
+    async def delete_user(self, user_id: str) -> None: ...
