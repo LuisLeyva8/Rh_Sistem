@@ -35,12 +35,12 @@ def _client(endpoint_url: str, settings: Settings) -> Minio:
 
 
 class MinioStorage:
-    """Bucket de documentos. Sube/borra contra el endpoint interno (red
-    docker); las URLs presignadas se firman contra el endpoint público para
-    que el navegador pueda abrirlas."""
+    """Storage sobre un bucket dado (documentos por defecto). Sube/borra
+    contra el endpoint interno (red docker); las URLs presignadas se firman
+    contra el endpoint público para que el navegador pueda abrirlas."""
 
-    def __init__(self, settings: Settings) -> None:
-        self._bucket = settings.s3_documents_bucket
+    def __init__(self, settings: Settings, bucket: str | None = None) -> None:
+        self._bucket = bucket or settings.s3_documents_bucket
         self._internal = _client(settings.s3_endpoint_url, settings)
         self._public = _client(settings.s3_public_endpoint_url, settings)
 
@@ -83,6 +83,17 @@ def _default_storage() -> MinioStorage:
     return MinioStorage(get_settings())
 
 
+@lru_cache
+def _proctoring_storage() -> MinioStorage:
+    settings = get_settings()
+    return MinioStorage(settings, bucket=settings.s3_proctoring_bucket)
+
+
 def get_storage() -> StoragePort:
     """Dependencia FastAPI; los tests la sobreescriben con un fake."""
     return _default_storage()
+
+
+def get_proctoring_storage() -> StoragePort:
+    """Bucket `proctoring-evidence` (evidencias y exámenes escaneados)."""
+    return _proctoring_storage()

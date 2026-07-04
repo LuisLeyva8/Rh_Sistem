@@ -54,3 +54,34 @@ async def grade_exam_result(ctx: dict[str, Any], tenant_id: str, result_id: str)
         return await run_exam_grading(
             session, get_llm(), tenant_id=UUID(tenant_id), result_id=UUID(result_id)
         )
+
+
+async def ocr_exam_scan(ctx: dict[str, Any], tenant_id: str, result_id: str) -> bool:
+    from app.core.storage import get_proctoring_storage
+    from app.modules.exams.ocr import run_exam_ocr
+
+    async with get_sessionmaker()() as session, session.begin():
+        await session.execute(
+            text("SELECT set_config('app.current_tenant', :tenant_id, true)"),
+            {"tenant_id": tenant_id},
+        )
+        return await run_exam_ocr(
+            session,
+            get_proctoring_storage(),
+            get_llm(),
+            tenant_id=UUID(tenant_id),
+            result_id=UUID(result_id),
+        )
+
+
+async def explain_ranking(ctx: dict[str, Any], tenant_id: str, snapshot_id: str) -> bool:
+    from app.modules.analytics.service import run_ranking_explanation
+
+    async with get_sessionmaker()() as session, session.begin():
+        await session.execute(
+            text("SELECT set_config('app.current_tenant', :tenant_id, true)"),
+            {"tenant_id": tenant_id},
+        )
+        return await run_ranking_explanation(
+            session, get_llm(), tenant_id=UUID(tenant_id), snapshot_id=UUID(snapshot_id)
+        )

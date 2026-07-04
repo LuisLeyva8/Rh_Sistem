@@ -1,0 +1,238 @@
+"""Exámenes técnicos: creación (la generación corre en el worker con IA),
+biblioteca por vacante y asignación a candidatos con enlace mágico — mismo
+patrón que la biblioteca psicométrica."""
+from __future__ import annotations
+
+import builtins
+from uuid import UUID, uuid4
+
+import structlog
+
+from app.core.storage import StoragePort
+from app.modules.ai.queue import JobQueuePort
+from app.modules.candidate_portal.models import TokenPurpose
+from app.modules.candidate_portal.tokens import TokenRepository, build_magic_link
+from app.modules.candidates.exceptions import CandidateNotFoundError
+from app.modules.candidates.models import CandidateState, StateTrigger
+from app.modules.candidates.repository import CandidateRepository
+from app.modules.candidates.transitions import apply_forward_transition
+from app.modules.documents.exceptions import FileTooLargeError, UnsupportedFileTypeError
+from app.modules.exams.exceptions import (
+    ExamNotFoundError,
+    ExamNotReadyError,
+    ExamResultNotFoundError,
+    ExamResultNotPendingError,
+    PendingExamExistsError,
+)
+from app.modules.exams.models import ExamResult, ExamResultStatus, ExamStatus, TechnicalExam
+from app.modules.exams.ocr import MAX_SCAN_BYTES, SCAN_CONTENT_TYPES
+from app.modules.exams.repository import ExamResultRepository, TechnicalExamRepository
+from app.modules.exams.schemas import ExamAssignmentRead, ExamCreate
+from app.modules.users.models import AppUser
+from app.modules.vacancies.exceptions import VacancyNotFoundError
+from app.modules.vacancies.repository import VacancyRepository
+
+logger = structlog.get_logger(__name__)
+
+
+class ExamService:
+    """Ciclo de vida del examen: se crea en `generating`, el worker lo llena
+    con IA y lo deja `ready` (o `failed` con el detalle)."""
+
+    def __init__(
+        self,
+        exams: TechnicalExamRepository,
+        vacancies: VacancyRepository,
+        queue: JobQueuePort,
+    ) -> None:
+        self._exams = exams
+        self._vacancies = vacancies
+        self._queue = queue
+
+    async def create(
+        self, tenant_id: UUID, actor: AppUser, vacancy_id: UUID, data: ExamCreate
+    ) -> TechnicalExam:
+        vacancy = await self._vacancies.get(tenant_id, vacancy_id)
+        if vacancy is None:
+            raise VacancyNotFoundError()
+        exam = await self._exams.add(
+            TechnicalExam(
+                tenant_id=tenant_id,
+                vacancy_id=vacancy_id,
+                created_by=actor.id,
+                title=f"Examen técnico: {vacancy.title}",
+                question_count=data.question_count,
+                time_limit_minutes=data.time_limit_minutes,
+            )
+        )
+        await self._queue.enqueue(
+            "generate_technical_exam", tenant_id=str(tenant_id), exam_id=str(exam.id)
+        )
+        logger.info(
+            "technical_exam_queued",
+            exam_id=str(exam.id),
+            vacancy_id=str(vacancy_id),
+            question_count=data.question_count,
+        )
+        return exam
+
+    async def get(self, tenant_id: UUID, exam_id: UUID) -> TechnicalExam:
+        exam = await self._exams.get(tenant_id, exam_id)
+        if exam is None:
+            raise ExamNotFoundError()
+        return exam
+
+    async def list_by_vacancy(
+        self, tenant_id: UUID, vacancy_id: UUID
+    ) -> builtins.list[TechnicalExam]:
+        if await self._vacancies.get(tenant_id, vacancy_id) is None:
+            raise VacancyNotFoundError()
+        return await self._exams.list_by_vacancy(tenant_id, vacancy_id)
+
+    async def archive(self, tenant_id: UUID, exam_id: UUID) -> TechnicalExam:
+        """Saca el examen de la biblioteca; las aplicaciones ya asignadas
+        conservan su snapshot y siguen su curso."""
+        exam = await self.get(tenant_id, exam_id)
+        exam.status = ExamStatus.ARCHIVED
+        await self._exams.flush()
+        logger.info("technical_exam_archived", exam_id=str(exam_id))
+        return exam
+
+
+class ExamAssignmentService:
+    """Asignación de exámenes a candidatos con enlace mágico."""
+
+    def __init__(
+        self,
+        exams: TechnicalExamRepository,
+        results: ExamResultRepository,
+        candidates: CandidateRepository,
+        tokens: TokenRepository,
+    ) -> None:
+        self._exams = exams
+        self._results = results
+        self._candidates = candidates
+        self._tokens = tokens
+
+    async def assign(
+        self,
+        tenant_id: UUID,
+        actor: AppUser,
+        candidate_id: UUID,
+        *,
+        exam_id: UUID,
+        expires_in_days: int,
+    ) -> ExamAssignmentRead:
+        """Congela las preguntas en el resultado, genera el enlace mágico y
+        mueve al candidato a `technical_exam` si venía antes en el embudo.
+        El token en claro solo existe en esta respuesta."""
+        candidate = await self._candidates.get(tenant_id, candidate_id)
+        if candidate is None:
+            raise CandidateNotFoundError()
+        exam = await self._exams.get(tenant_id, exam_id)
+        if exam is None:
+            raise ExamNotFoundError()
+        if exam.status != ExamStatus.READY or exam.questions is None:
+            raise ExamNotReadyError(exam.status.value)
+        if await self._results.has_open(tenant_id, candidate_id, exam.id):
+            raise PendingExamExistsError()
+
+        result = await self._results.add(
+            ExamResult(
+                tenant_id=tenant_id,
+                candidate_id=candidate_id,
+                exam_id=exam.id,
+                assigned_by=actor.id,
+                exam_title=exam.title,
+                time_limit_minutes=exam.time_limit_minutes,
+                questions_snapshot=exam.questions,
+            )
+        )
+        token, raw_token = await self._tokens.create(
+            tenant_id=tenant_id,
+            candidate_id=candidate_id,
+            purpose=TokenPurpose.TECHNICAL_EXAM,
+            resource_id=result.id,
+            expires_in_days=expires_in_days,
+            created_by=actor.id,
+        )
+        apply_forward_transition(
+            self._candidates,
+            candidate,
+            CandidateState.TECHNICAL_EXAM,
+            trigger=StateTrigger.MANUAL,
+            changed_by=actor.id,
+            comment=f"Examen técnico '{exam.title}' asignado",
+        )
+        logger.info(
+            "technical_exam_assigned",
+            result_id=str(result.id),
+            candidate_id=str(candidate_id),
+            exam_id=str(exam.id),
+        )
+        return ExamAssignmentRead(
+            result_id=result.id,
+            exam_id=exam.id,
+            exam_title=exam.title,
+            magic_link=build_magic_link(raw_token),
+            token_expires_at=token.expires_at,
+        )
+
+    async def list_results(
+        self, tenant_id: UUID, candidate_id: UUID
+    ) -> builtins.list[ExamResult]:
+        if await self._candidates.get(tenant_id, candidate_id) is None:
+            raise CandidateNotFoundError()
+        return await self._results.list_by_candidate(tenant_id, candidate_id)
+
+    async def upload_scan(
+        self,
+        tenant_id: UUID,
+        candidate_id: UUID,
+        result_id: UUID,
+        *,
+        storage: StoragePort,
+        queue: JobQueuePort,
+        content_type: str,
+        data: bytes,
+    ) -> ExamResult:
+        """Examen aplicado en papel: guarda el escaneo en el bucket de
+        evidencias y encola el OCR (extrae respuestas y califica)."""
+        result = await self._results.get(tenant_id, result_id)
+        if result is None or result.candidate_id != candidate_id:
+            raise ExamResultNotFoundError()
+        if result.status != ExamResultStatus.PENDING:
+            raise ExamResultNotPendingError(result.status.value)
+        if content_type not in SCAN_CONTENT_TYPES:
+            raise UnsupportedFileTypeError(content_type, list(SCAN_CONTENT_TYPES))
+        if len(data) > MAX_SCAN_BYTES:
+            raise FileTooLargeError(len(data), MAX_SCAN_BYTES)
+
+        extensions = {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg"}
+        key = f"{tenant_id}/exam-scans/{result_id}/{uuid4()}.{extensions[content_type]}"
+        await storage.put_object(key, data, content_type)
+        result.scan_object_key = key
+        await self._results.flush()
+        await queue.enqueue(
+            "ocr_exam_scan", tenant_id=str(tenant_id), result_id=str(result_id)
+        )
+        logger.info(
+            "exam_scan_uploaded", result_id=str(result_id), size_bytes=len(data)
+        )
+        return result
+
+    async def cancel(
+        self, tenant_id: UUID, candidate_id: UUID, result_id: UUID
+    ) -> ExamResult:
+        """Cancela una aplicación pendiente y revoca sus enlaces."""
+        result = await self._results.get(tenant_id, result_id)
+        if result is None or result.candidate_id != candidate_id:
+            raise ExamResultNotFoundError()
+        if result.status != ExamResultStatus.PENDING:
+            raise ExamResultNotPendingError(result.status.value)
+        result.status = ExamResultStatus.CANCELLED
+        revoked = await self._tokens.revoke_for_resource(tenant_id, result.id)
+        logger.info(
+            "technical_exam_cancelled", result_id=str(result_id), tokens_revoked=revoked
+        )
+        return result

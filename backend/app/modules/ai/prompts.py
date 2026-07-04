@@ -14,6 +14,8 @@ _PROMPTS_DIR = Path(__file__).parent / "prompts"
 CV_ANALYSIS_PROMPT = "cv_analysis_v1"
 EXAM_GENERATION_PROMPT = "exam_generation_v1"
 EXAM_GRADING_PROMPT = "exam_grading_v1"
+RANKING_EXPLANATION_PROMPT = "ranking_explanation_v1"
+EXAM_OCR_PROMPT = "exam_ocr_v1"
 
 
 @lru_cache

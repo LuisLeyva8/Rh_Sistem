@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     s3_access_key: str = "minioadmin"
     s3_secret_key: str = "minioadmin"
     s3_documents_bucket: str = "documents"
+    s3_proctoring_bucket: str = "proctoring-evidence"
 
     # IA (Claude API). Sin API key los jobs de IA fallan con error claro;
     # el resto de la plataforma funciona normal.

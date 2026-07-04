@@ -12,9 +12,10 @@ from app.db.base import Base
 
 class TokenPurpose(StrEnum):
     """Para qué habilita el enlace mágico. Extensible en fases futuras
-    (examen técnico, subida de documentos, agenda de entrevista...)."""
+    (subida de documentos, agenda de entrevista...)."""
 
     PSYCHOMETRIC_TEST = "psychometric_test"
+    TECHNICAL_EXAM = "technical_exam"
 
 
 def _enum(enum_cls: type[StrEnum], name: str) -> SAEnum:

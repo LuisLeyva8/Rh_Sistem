@@ -15,15 +15,23 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.keycloak_admin import get_keycloak_admin
 from app.core.security.dependencies import CurrentTenantId
-from app.core.storage import get_storage
+from app.core.storage import get_proctoring_storage, get_storage
 from app.db.base import Base
 from app.db.session import get_platform_session, get_tenant_scoped_session
 
 # Registrar los modelos en Base.metadata antes de create_all.
+from app.modules.ai import models as _ai_models  # noqa: F401
+from app.modules.ai.llm import LLMResult
+from app.modules.ai.queue import get_job_queue
+from app.modules.analytics import models as _analytics_models  # noqa: F401
 from app.modules.candidate_portal import models as _portal_models  # noqa: F401
 from app.modules.candidate_portal.security import CurrentCandidate, get_portal_session
 from app.modules.candidates import models as _candidates_models  # noqa: F401
 from app.modules.documents import models as _documents_models  # noqa: F401
+from app.modules.exams import models as _exams_models  # noqa: F401
+from app.modules.interviews import models as _interviews_models  # noqa: F401
+from app.modules.messaging import models as _messaging_models  # noqa: F401
+from app.modules.proctoring import models as _proctoring_models  # noqa: F401
 from app.modules.psychometrics import models as _psychometrics_models  # noqa: F401
 from app.modules.rules import models as _rules_models  # noqa: F401
 from app.modules.tenants import models as _tenants_models  # noqa: F401
@@ -76,7 +84,11 @@ async def db_sessionmaker() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     async with engine.begin() as connection:
         await connection.execute(
             text(
-                "TRUNCATE document, candidate_access_token, psychometric_result, "
+                "TRUNCATE proctoring_event, proctoring_session, "
+                "candidate_ranking_snapshot, message, message_template, "
+                "interview_evaluation, interview, "
+                "tenant_usage_metric, exam_result, technical_exam, "
+                "document, candidate_access_token, psychometric_result, "
                 "psychometric_test, "
                 "rule_execution_log, rule, workflow_instance_step, workflow_instance, "
                 "workflow_template_block, workflow_template, "
@@ -127,6 +139,9 @@ class FakeStorage:
     async def put_object(self, key: str, data: bytes, content_type: str) -> None:
         self.objects[key] = (data, content_type)
 
+    async def get_object(self, key: str) -> bytes:
+        return self.objects[key][0]
+
     async def presigned_get_url(self, key: str, *, filename: str) -> str:
         return f"http://fake-storage/{key}?filename={filename}"
 
@@ -139,11 +154,46 @@ def fake_storage() -> FakeStorage:
     return FakeStorage()
 
 
+class FakeJobQueue:
+    """Doble del puerto de cola arq: captura los jobs, no toca Redis."""
+
+    def __init__(self) -> None:
+        self.jobs: list[tuple[str, dict[str, Any]]] = []
+
+    async def enqueue(self, job_name: str, **kwargs: Any) -> None:
+        self.jobs.append((job_name, kwargs))
+
+
+@pytest.fixture
+def fake_queue() -> FakeJobQueue:
+    return FakeJobQueue()
+
+
+class FakeLLM:
+    """Doble del puerto LLM: devuelve respuestas pre-cargadas en orden."""
+
+    def __init__(self, responses: list[dict[str, Any]] | None = None) -> None:
+        self.responses: list[dict[str, Any]] = list(responses or [])
+        self.calls: list[dict[str, Any]] = []
+
+    async def generate_structured(self, **kwargs: Any) -> LLMResult:
+        self.calls.append(kwargs)
+        return LLMResult(
+            data=self.responses.pop(0), model="fake-model", input_tokens=100, output_tokens=50
+        )
+
+
+@pytest.fixture
+def fake_llm() -> FakeLLM:
+    return FakeLLM()
+
+
 @pytest.fixture
 def extra_overrides(
     db_sessionmaker: async_sessionmaker[AsyncSession],
     fake_identity: FakeIdentityAdmin,
     fake_storage: FakeStorage,
+    fake_queue: FakeJobQueue,
 ) -> dict[Any, Any]:
     async def _platform_session() -> AsyncIterator[AsyncSession]:
         async with db_sessionmaker() as session:
@@ -175,6 +225,8 @@ def extra_overrides(
         get_portal_session: _portal_session,
         get_keycloak_admin: lambda: fake_identity,
         get_storage: lambda: fake_storage,
+        get_proctoring_storage: lambda: fake_storage,
+        get_job_queue: lambda: fake_queue,
     }
 
 

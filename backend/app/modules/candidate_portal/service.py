@@ -1,43 +1,61 @@
-"""Portal del candidato: canje del enlace mágico y aplicación del
-psicométrico. Aquí se conecta el ejecutor real del bloque `psychometric_test`
-del workflow (Fase 4 lo dejó como paso manual): al registrar el resultado se
-avanza el paso automáticamente, respetando `passing_score` de la config.
+"""Portal del candidato: canje del enlace mágico, aplicación del
+psicométrico y del examen técnico. Aquí se conectan los ejecutores reales de
+los bloques `psychometric_test` y `technical_exam` del workflow: al quedar
+el resultado se avanza el paso automáticamente vía `complete_matching_step`,
+respetando `passing_score` de la config.
 """
 from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.ai.queue import JobQueuePort
 from app.modules.candidate_portal.exceptions import InvalidMagicLinkError
+from app.modules.candidate_portal.models import TokenPurpose
 from app.modules.candidate_portal.schemas import (
     ExchangeResponse,
     PsychometricView,
     SubmitAnswersRequest,
     SubmitAnswersResponse,
+    SubmitExamAnswersRequest,
+    SubmitExamAnswersResponse,
+    TechnicalExamView,
 )
 from app.modules.candidate_portal.security import CandidateAuth, issue_candidate_jwt
 from app.modules.candidate_portal.tokens import TokenRepository, is_token_valid
 from app.modules.candidates.models import CandidateState, StateTrigger
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.transitions import apply_forward_transition
+from app.modules.exams.exceptions import ExamResultNotFoundError, ExamResultNotPendingError
+from app.modules.exams.grading import apply_graded_effects, finalize_graded_result
+from app.modules.exams.models import ExamResult, ExamResultStatus
+from app.modules.exams.questions import (
+    open_questions,
+    sanitize_exam_questions,
+    score_multiple_choice,
+    validate_answers,
+)
+from app.modules.exams.repository import ExamResultRepository
+from app.modules.proctoring.service import close_session_for_result
 from app.modules.psychometrics.exceptions import ResultNotFoundError, ResultNotPendingError
 from app.modules.psychometrics.models import ResultStatus
 from app.modules.psychometrics.repository import PsychometricResultRepository
 from app.modules.psychometrics.scoring import compute_score, sanitize_questions
 from app.modules.rules.engine import RulesEngine
-from app.modules.workflows.engine import WorkflowEngine
-from app.modules.workflows.exceptions import WorkflowInstanceNotFoundError
-from app.modules.workflows.models import BlockType, WorkflowInstanceStatus, WorkflowStepStatus
+from app.modules.workflows.engine import complete_matching_step
+from app.modules.workflows.models import BlockType
 
 logger = structlog.get_logger(__name__)
 
 
 class PortalService:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, queue: JobQueuePort | None = None) -> None:
         self._session = session
+        self._queue = queue
         self._tokens = TokenRepository(session)
         self._candidates = CandidateRepository(session)
         self._results = PsychometricResultRepository(session)
+        self._exam_results = ExamResultRepository(session)
 
     async def exchange(self, raw_token: str) -> ExchangeResponse:
         """Canjea el enlace mágico por un JWT corto. Corre con sesión de
@@ -78,9 +96,13 @@ class PortalService:
         if token is None or not is_token_valid(token):
             raise InvalidMagicLinkError()
 
+    # ------------------------------------------------------------------ #
+    # Psicométrico
+    # ------------------------------------------------------------------ #
+
     async def get_psychometric(self, auth: CandidateAuth) -> PsychometricView:
         await self._validated_token(auth)
-        if auth.resource_id is None:
+        if auth.purpose != TokenPurpose.PSYCHOMETRIC_TEST or auth.resource_id is None:
             raise ResultNotFoundError()
         result = await self._results.get(auth.tenant_id, auth.resource_id)
         if result is None:
@@ -99,7 +121,7 @@ class PortalService:
         self, auth: CandidateAuth, data: SubmitAnswersRequest
     ) -> SubmitAnswersResponse:
         await self._validated_token(auth)
-        if auth.resource_id is None:
+        if auth.purpose != TokenPurpose.PSYCHOMETRIC_TEST or auth.resource_id is None:
             raise ResultNotFoundError()
         result = await self._results.get(auth.tenant_id, auth.resource_id)
         if result is None:
@@ -125,7 +147,14 @@ class PortalService:
             changed_by=None,
             comment=f"Psicométrico '{result.test_name}' completado por el candidato",
         )
-        await self._advance_workflow_step(auth, score)
+        await complete_matching_step(
+            self._session,
+            auth.tenant_id,
+            auth.candidate_id,
+            block_type=BlockType.PSYCHOMETRIC_TEST,
+            score=float(score),
+            comment="Resultado psicométrico registrado",
+        )
         # El score ya está persistido: las reglas pueden condicionar sobre
         # psychometric_score (ej. "score > 80 → examen técnico").
         await RulesEngine(self._session).on_state_changed(candidate)
@@ -138,40 +167,68 @@ class PortalService:
         )
         return SubmitAnswersResponse(status=result.status, completed_at=now)
 
-    async def _advance_workflow_step(self, auth: CandidateAuth, score: object) -> None:
-        """Si el paso activo del workflow es el psicométrico, se completa
-        solo. Con `passing_score` en la config y score insuficiente, el paso
-        queda activo: la decisión (rechazar o avanzar) es del RH."""
-        engine = WorkflowEngine(self._session)
-        try:
-            instance, steps = await engine.get_instance(auth.tenant_id, auth.candidate_id)
-        except WorkflowInstanceNotFoundError:
-            return
-        if instance.status != WorkflowInstanceStatus.ACTIVE:
-            return
-        step = next(
-            (
-                s
-                for s in steps
-                if s.position == instance.current_position
-                and s.status == WorkflowStepStatus.ACTIVE
-            ),
-            None,
+    # ------------------------------------------------------------------ #
+    # Examen técnico
+    # ------------------------------------------------------------------ #
+
+    async def _exam_result(self, auth: CandidateAuth) -> ExamResult:
+        if auth.purpose != TokenPurpose.TECHNICAL_EXAM or auth.resource_id is None:
+            raise ExamResultNotFoundError()
+        result = await self._exam_results.get(auth.tenant_id, auth.resource_id)
+        if result is None:
+            raise ExamResultNotFoundError()
+        return result
+
+    async def get_technical_exam(self, auth: CandidateAuth) -> TechnicalExamView:
+        await self._validated_token(auth)
+        result = await self._exam_result(auth)
+        pending = result.status == ExamResultStatus.PENDING
+        return TechnicalExamView(
+            exam_title=result.exam_title,
+            time_limit_minutes=result.time_limit_minutes,
+            status=result.status,
+            questions=sanitize_exam_questions(result.questions_snapshot) if pending else None,
+            submitted_at=result.submitted_at,
         )
-        if step is None or step.block_type != BlockType.PSYCHOMETRIC_TEST:
-            return
-        passing = step.config.get("passing_score")
-        if passing is not None and float(str(score)) < float(passing):
-            logger.info(
-                "workflow_step_kept_active_below_passing_score",
-                candidate_id=str(auth.candidate_id),
-                score=str(score),
-                passing_score=passing,
-            )
-            return
-        await engine.advance(
-            auth.tenant_id,
-            auth.candidate_id,
-            actor_id=None,
-            comment="Resultado psicométrico registrado",
+
+    async def submit_exam_answers(
+        self, auth: CandidateAuth, data: SubmitExamAnswersRequest
+    ) -> SubmitExamAnswersResponse:
+        """Opción múltiple se califica en línea; con preguntas abiertas el
+        resultado queda `submitted` y la calificación IA corre en el worker."""
+        await self._validated_token(auth)
+        result = await self._exam_result(auth)
+        if result.status != ExamResultStatus.PENDING:
+            raise ExamResultNotPendingError(result.status.value)
+
+        questionnaire = validate_answers(result.questions_snapshot, data.answers)
+        now = datetime.now(UTC)
+        result.answers = dict(data.answers)
+        result.submitted_at = now
+        # Enviar el examen cierra la sesión de proctoring (si existe) y
+        # congela su índice de integridad.
+        await close_session_for_result(self._session, auth.tenant_id, result.id)
+
+        if open_questions(questionnaire):
+            result.status = ExamResultStatus.SUBMITTED
+            if self._queue is not None:
+                await self._queue.enqueue(
+                    "grade_exam_result",
+                    tenant_id=str(auth.tenant_id),
+                    result_id=str(result.id),
+                )
+        else:
+            detail, earned = score_multiple_choice(questionnaire, data.answers)
+            finalize_graded_result(result, detail, earned, questionnaire.max_points())
+            candidate = await self._candidates.get(auth.tenant_id, auth.candidate_id)
+            if candidate is None:
+                raise ExamResultNotFoundError()
+            await apply_graded_effects(self._session, candidate, result)
+
+        logger.info(
+            "technical_exam_submitted",
+            result_id=str(result.id),
+            candidate_id=str(auth.candidate_id),
+            status=result.status.value,
         )
+        return SubmitExamAnswersResponse(status=result.status, submitted_at=now)

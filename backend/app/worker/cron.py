@@ -1,9 +1,13 @@
 """Tareas periódicas del worker arq.
 
-`evaluate_schedule_rules` corre cada hora: evalúa las reglas temporales
-(`event_type=schedule`, ej. "sin respuesta en 3 días → recordatorio") de cada
-tenant contra sus candidatos activos. Cada tenant se procesa en su propia
-transacción con el GUC `app.current_tenant` (RLS), igual que un request.
+- `evaluate_schedule_rules` (cada hora): reglas temporales
+  (`event_type=schedule`, ej. "sin respuesta en 3 días → recordatorio") de
+  cada tenant contra sus candidatos activos.
+- `deliver_queued_messages` (cada minuto): entrega el outbox de mensajería
+  vía el puerto de envío.
+
+Cada tenant se procesa en su propia transacción con el GUC
+`app.current_tenant` (RLS), igual que un request.
 """
 from typing import Any
 from uuid import UUID
@@ -12,6 +16,9 @@ import structlog
 from sqlalchemy import select, text
 
 from app.db.session import get_sessionmaker
+from app.modules.messaging.adapters import get_message_sender
+from app.modules.messaging.delivery import deliver_queued
+from app.modules.messaging.models import Message, MessageStatus
 from app.modules.rules.engine import RulesEngine
 from app.modules.rules.models import Rule, RuleEventType
 
@@ -47,4 +54,33 @@ async def evaluate_schedule_rules(ctx: dict[str, Any]) -> int:
     logger.info(
         "schedule_rules_run", tenants=len(tenant_ids), executions=total
     )
+    return total
+
+
+async def _tenants_with_queued_messages() -> list[UUID]:
+    async with get_sessionmaker()() as session, session.begin():
+        await session.execute(text("SELECT set_config('app.bypass_rls', 'on', true)"))
+        result = await session.scalars(
+            select(Message.tenant_id)
+            .where(Message.status == MessageStatus.QUEUED)
+            .distinct()
+        )
+        return list(result)
+
+
+async def deliver_queued_messages(ctx: dict[str, Any]) -> int:
+    """Entrega el outbox de todos los tenants. Devuelve mensajes enviados."""
+    total = 0
+    sender = get_message_sender()
+    tenant_ids = await _tenants_with_queued_messages()
+    for tenant_id in tenant_ids:
+        try:
+            async with get_sessionmaker()() as session, session.begin():
+                await session.execute(
+                    text("SELECT set_config('app.current_tenant', :tenant_id, true)"),
+                    {"tenant_id": str(tenant_id)},
+                )
+                total += await deliver_queued(session, sender, tenant_id)
+        except Exception:  # noqa: BLE001 - un tenant con error no frena a los demás
+            logger.exception("outbox_tenant_failed", tenant_id=str(tenant_id))
     return total

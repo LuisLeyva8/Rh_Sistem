@@ -29,6 +29,8 @@ class ConditionField(StrEnum):
     DAYS_IN_STATE = "days_in_state"
     # Score del último psicométrico completado (Fase 5); None si no hay.
     PSYCHOMETRIC_SCORE = "psychometric_score"
+    # Score del último examen técnico calificado (Fase 6); None si no hay.
+    TECHNICAL_EXAM_SCORE = "technical_exam_score"
 
 
 class ConditionLeaf(BaseModel):
@@ -64,6 +66,7 @@ def build_context(
     now: datetime | None = None,
     *,
     psychometric_score: float | None = None,
+    technical_exam_score: float | None = None,
 ) -> dict[str, Any]:
     """Contexto plano del candidato contra el que se evalúan las hojas."""
     reference = now or datetime.now(UTC)
@@ -77,6 +80,7 @@ def build_context(
         ),
         ConditionField.DAYS_IN_STATE.value: days_in_state,
         ConditionField.PSYCHOMETRIC_SCORE.value: psychometric_score,
+        ConditionField.TECHNICAL_EXAM_SCORE.value: technical_exam_score,
     }
 
 

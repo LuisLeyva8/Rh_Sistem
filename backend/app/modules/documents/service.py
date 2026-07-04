@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 import structlog
 
 from app.core.storage import StoragePort
+from app.modules.ai.queue import JobQueuePort
 from app.modules.candidates.exceptions import CandidateNotFoundError
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.documents.exceptions import (
@@ -42,10 +43,12 @@ class DocumentService:
         documents: DocumentRepository,
         candidates: CandidateRepository,
         storage: StoragePort,
+        queue: JobQueuePort | None = None,
     ) -> None:
         self._documents = documents
         self._candidates = candidates
         self._storage = storage
+        self._queue = queue
 
     async def upload(
         self,
@@ -87,6 +90,18 @@ class DocumentService:
             doc_type=doc_type.value,
             size_bytes=len(data),
         )
+        # Subir un CV en PDF dispara el análisis IA en el worker (Fase 6);
+        # al terminar completa el paso `ai_analysis` del workflow si aplica.
+        if (
+            self._queue is not None
+            and doc_type == DocumentType.CV
+            and content_type == "application/pdf"
+        ):
+            await self._queue.enqueue(
+                "analyze_candidate_cv",
+                tenant_id=str(tenant_id),
+                candidate_id=str(candidate_id),
+            )
         return document
 
     async def list_by_candidate(

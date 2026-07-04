@@ -7,6 +7,7 @@ from app.core.security.dependencies import CurrentTenantId, require_role
 from app.core.security.keycloak import Role
 from app.core.storage import StoragePort, get_storage
 from app.db.session import TenantScopedSession
+from app.modules.ai.queue import JobQueuePort, get_job_queue
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.documents.models import DocumentType
 from app.modules.documents.repository import DocumentRepository
@@ -22,9 +23,13 @@ router = APIRouter(
 
 
 def _service(
-    session: TenantScopedSession, storage: Annotated[StoragePort, Depends(get_storage)]
+    session: TenantScopedSession,
+    storage: Annotated[StoragePort, Depends(get_storage)],
+    queue: Annotated[JobQueuePort, Depends(get_job_queue)],
 ) -> DocumentService:
-    return DocumentService(DocumentRepository(session), CandidateRepository(session), storage)
+    return DocumentService(
+        DocumentRepository(session), CandidateRepository(session), storage, queue
+    )
 
 
 ServiceDep = Annotated[DocumentService, Depends(_service)]

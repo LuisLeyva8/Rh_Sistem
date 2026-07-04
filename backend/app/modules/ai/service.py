@@ -22,7 +22,10 @@ from app.modules.ai.schemas import CV_ANALYSIS_SCHEMA, CvAnalysis
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.documents.models import DocumentType
 from app.modules.documents.repository import DocumentRepository
+from app.modules.rules.engine import RulesEngine
 from app.modules.vacancies.repository import VacancyRepository
+from app.modules.workflows.engine import complete_matching_step
+from app.modules.workflows.models import BlockType
 
 logger = structlog.get_logger(__name__)
 
@@ -102,6 +105,22 @@ async def run_cv_analysis(
         )
     )
     await usage.flush()
+
+    # Ejecutor real del bloque `ai_analysis`: si es el paso activo del
+    # workflow se completa (con `min_match_score` en la config y score
+    # menor queda activo — decide RH) y corren las reglas `state_changed`
+    # (ej. "ai_match_score > 70 → invitar").
+    await complete_matching_step(
+        session,
+        tenant_id,
+        candidate_id,
+        block_type=BlockType.AI_ANALYSIS,
+        score=analysis.match_score,
+        comment="Análisis IA del CV completado",
+        passing_key="min_match_score",
+    )
+    await RulesEngine(session).on_state_changed(candidate)
+
     logger.info(
         "cv_analysis_completed",
         candidate_id=str(candidate_id),

@@ -92,6 +92,9 @@ class ExamResult(TimestampMixin, Base):
         default=ExamResultStatus.PENDING,
         server_default="pending",
     )
+    # Examen aplicado en papel: escaneo en el bucket `proctoring-evidence`;
+    # el OCR (Fase 10) extrae las respuestas y dispara la calificación.
+    scan_object_key: Mapped[str | None] = mapped_column(Text)
     answers: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # Score normalizado 0-100 (MC determinista + abiertas calificadas por IA).
     score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))

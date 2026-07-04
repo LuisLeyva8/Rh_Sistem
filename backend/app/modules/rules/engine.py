@@ -21,6 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.candidates.models import Candidate, CandidateStateHistory, StateTrigger
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.state_machine import TERMINAL_STATES, validate_transition
+from app.modules.exams.repository import ExamResultRepository
+from app.modules.messaging.exceptions import MessageTemplateNotFoundError, NoRecipientError
+from app.modules.messaging.models import MessageTrigger
+from app.modules.messaging.service import MessageService
 from app.modules.psychometrics.repository import PsychometricResultRepository
 from app.modules.rules.conditions import build_context, condition_adapter, evaluate_condition
 from app.modules.rules.models import Rule, RuleEventType, RuleExecutionLog, RuleOutcome
@@ -44,9 +48,11 @@ class RulesEngine:
     def __init__(
         self, session: AsyncSession, workflow_engine: WorkflowEngine | None = None
     ) -> None:
+        self._session = session
         self._rules = RuleRepository(session)
         self._candidates = CandidateRepository(session)
         self._psychometric_results = PsychometricResultRepository(session)
+        self._exam_results = ExamResultRepository(session)
         self._workflows = workflow_engine or WorkflowEngine(session)
 
     async def on_state_changed(self, candidate: Candidate) -> None:
@@ -75,8 +81,13 @@ class RulesEngine:
         score = await self._psychometric_results.latest_completed_score(
             candidate.tenant_id, candidate.id
         )
+        exam_score = await self._exam_results.latest_graded_score(
+            candidate.tenant_id, candidate.id
+        )
         context = build_context(
-            candidate, psychometric_score=float(score) if score is not None else None
+            candidate,
+            psychometric_score=float(score) if score is not None else None,
+            technical_exam_score=float(exam_score) if exam_score is not None else None,
         )
         condition = condition_adapter.validate_python(rule.condition)
         if not evaluate_condition(condition, context):
@@ -112,11 +123,7 @@ class RulesEngine:
             if isinstance(action, AdvanceWorkflowAction):
                 return await self._advance_workflow(rule, candidate)
             if isinstance(action, SendMessageAction):
-                return (
-                    RuleOutcome.SKIPPED,
-                    f"send_message '{action.template_code}' vía {action.channel.value}: "
-                    "la mensajería se implementa en la Fase 8",
-                )
+                return await self._send_message(candidate, action)
             return RuleOutcome.ERROR, "unknown action type"
         except Exception as exc:  # noqa: BLE001 - una regla rota no debe tumbar el request
             logger.warning(
@@ -146,6 +153,25 @@ class RulesEngine:
             )
         )
         return RuleOutcome.SUCCESS, f"{from_state.value} → {action.to_state.value}"
+
+    async def _send_message(
+        self, candidate: Candidate, action: SendMessageAction
+    ) -> tuple[RuleOutcome, str | None]:
+        """Encola el mensaje en el outbox (Fase 8): plantilla inexistente o
+        candidato sin contacto quedan en la bitácora como `skipped`. El
+        canal lo define la plantilla."""
+        try:
+            message = await MessageService(self._session).queue_from_template(
+                candidate,
+                template_code=action.template_code,
+                trigger=MessageTrigger.RULE,
+            )
+        except (MessageTemplateNotFoundError, NoRecipientError) as exc:
+            return RuleOutcome.SKIPPED, exc.message
+        return (
+            RuleOutcome.SUCCESS,
+            f"message '{action.template_code}' queued via {message.channel.value}",
+        )
 
     async def _advance_workflow(
         self, rule: Rule, candidate: Candidate

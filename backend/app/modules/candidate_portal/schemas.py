@@ -4,6 +4,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.modules.candidate_portal.models import TokenPurpose
+from app.modules.exams.models import ExamResultStatus
 from app.modules.psychometrics.models import ResultStatus
 
 
@@ -38,3 +39,27 @@ class SubmitAnswersRequest(BaseModel):
 class SubmitAnswersResponse(BaseModel):
     status: ResultStatus
     completed_at: datetime
+
+
+class TechnicalExamView(BaseModel):
+    """Lo que ve el candidato: preguntas sin respuestas correctas ni guías
+    de calificación, nunca el score."""
+
+    exam_title: str
+    time_limit_minutes: int | None
+    status: ExamResultStatus
+    questions: list[dict[str, Any]] | None
+    submitted_at: datetime | None
+
+
+class SubmitExamAnswersRequest(BaseModel):
+    # id de pregunta (string, viene de JSON) → opción elegida o texto libre.
+    answers: dict[str, str] = Field(min_length=1)
+
+
+class SubmitExamAnswersResponse(BaseModel):
+    """`graded` si el examen era solo opción múltiple; `submitted` si hay
+    abiertas esperando calificación IA. Sin score: el candidato no lo ve."""
+
+    status: ExamResultStatus
+    submitted_at: datetime

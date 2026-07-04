@@ -13,6 +13,18 @@ from typing import Any, Protocol
 
 import anthropic
 import structlog
+from anthropic.types import (
+    Base64ImageSourceParam,
+    Base64PDFSourceParam,
+    ContentBlockParam,
+    DocumentBlockParam,
+    ImageBlockParam,
+    JSONOutputFormatParam,
+    MessageParam,
+    OutputConfigParam,
+    TextBlockParam,
+    ThinkingConfigAdaptiveParam,
+)
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError
@@ -41,6 +53,8 @@ class LLMPort(Protocol):
         user_text: str,
         schema: dict[str, Any],
         document_pdf: bytes | None = None,
+        image: bytes | None = None,
+        image_media_type: str = "image/png",
         max_tokens: int | None = None,
     ) -> LLMResult: ...
 
@@ -63,30 +77,45 @@ class AnthropicLLM:
         user_text: str,
         schema: dict[str, Any],
         document_pdf: bytes | None = None,
+        image: bytes | None = None,
+        image_media_type: str = "image/png",
         max_tokens: int | None = None,
     ) -> LLMResult:
-        content: list[dict[str, Any]] = []
+        content: list[ContentBlockParam] = []
         if document_pdf is not None:
             content.append(
-                {
-                    "type": "document",
-                    "source": {
-                        "type": "base64",
-                        "media_type": "application/pdf",
-                        "data": base64.standard_b64encode(document_pdf).decode("ascii"),
-                    },
-                }
+                DocumentBlockParam(
+                    type="document",
+                    source=Base64PDFSourceParam(
+                        type="base64",
+                        media_type="application/pdf",
+                        data=base64.standard_b64encode(document_pdf).decode("ascii"),
+                    ),
+                )
             )
-        content.append({"type": "text", "text": user_text})
+        if image is not None:
+            content.append(
+                ImageBlockParam(
+                    type="image",
+                    source=Base64ImageSourceParam(
+                        type="base64",
+                        media_type=image_media_type,  # type: ignore[typeddict-item]
+                        data=base64.standard_b64encode(image).decode("ascii"),
+                    ),
+                )
+            )
+        content.append(TextBlockParam(type="text", text=user_text))
 
         try:
             response = await self._client.messages.create(
                 model=self._model,
                 max_tokens=max_tokens or self._max_tokens,
                 system=system,
-                thinking={"type": "adaptive"},
-                output_config={"format": {"type": "json_schema", "schema": schema}},
-                messages=[{"role": "user", "content": content}],
+                thinking=ThinkingConfigAdaptiveParam(type="adaptive"),
+                output_config=OutputConfigParam(
+                    format=JSONOutputFormatParam(type="json_schema", schema=schema)
+                ),
+                messages=[MessageParam(role="user", content=content)],
             )
         except anthropic.APIStatusError as exc:
             logger.error("llm_api_error", status=exc.status_code, error=exc.message)

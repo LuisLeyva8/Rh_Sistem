@@ -7,7 +7,14 @@ from arq.connections import RedisSettings
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.session import dispose_engine
-from app.worker.cron import evaluate_schedule_rules
+from app.modules.ai.tasks import (
+    analyze_candidate_cv,
+    explain_ranking,
+    generate_technical_exam,
+    grade_exam_result,
+    ocr_exam_scan,
+)
+from app.worker.cron import deliver_queued_messages, evaluate_schedule_rules
 
 logger = structlog.get_logger(__name__)
 
@@ -30,12 +37,23 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    """Configuración de arq. Las tareas de dominio (IA, OCR, mensajería)
-    se registran aquí en fases posteriores."""
+    """Configuración de arq. Las tareas de dominio restantes (OCR,
+    mensajería) se registran aquí en fases posteriores."""
 
-    functions = [ping]
-    # Reglas temporales (Fase 4): corrida horaria al minuto 0.
-    cron_jobs = [cron(evaluate_schedule_rules, minute=0)]
+    functions = [
+        ping,
+        analyze_candidate_cv,
+        generate_technical_exam,
+        grade_exam_result,
+        explain_ranking,
+        ocr_exam_scan,
+    ]
+    cron_jobs = [
+        # Reglas temporales (Fase 4): corrida horaria al minuto 0.
+        cron(evaluate_schedule_rules, minute=0),
+        # Outbox de mensajería (Fase 8): entrega cada minuto.
+        cron(deliver_queued_messages, second=0),
+    ]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

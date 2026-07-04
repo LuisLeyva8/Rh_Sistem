@@ -23,12 +23,16 @@ from app.modules.candidates.models import Candidate, CandidateState, StateTrigge
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.state_machine import TERMINAL_STATES
 from app.modules.candidates.transitions import apply_forward_transition
+from app.modules.messaging.exceptions import MessageTemplateNotFoundError, NoRecipientError
+from app.modules.messaging.models import MessageTrigger
+from app.modules.messaging.service import MessageService
 from app.modules.workflows.blocks import state_on_activate, state_on_complete
 from app.modules.workflows.exceptions import (
     WorkflowInstanceNotFoundError,
     WorkflowNotAdvanceableError,
 )
 from app.modules.workflows.models import (
+    BlockType,
     ExecutionMode,
     WorkflowInstance,
     WorkflowInstanceStatus,
@@ -46,6 +50,7 @@ logger = structlog.get_logger(__name__)
 
 class WorkflowEngine:
     def __init__(self, session: AsyncSession) -> None:
+        self._session = session
         self._templates = WorkflowTemplateRepository(session)
         self._instances = WorkflowInstanceRepository(session)
         self._candidates = CandidateRepository(session)
@@ -217,8 +222,29 @@ class WorkflowEngine:
                 step.status = WorkflowStepStatus.ACTIVE
                 instance.current_position = step.position
                 return
-            # Automático: sin ejecutor real todavía (Fases 5-8), se completa
-            # de inmediato dejando su efecto en el embudo.
+            if step.block_type is BlockType.AI_ANALYSIS:
+                # Ejecutor asíncrono (Fase 6): el análisis corre en el worker
+                # (se encola al subir el CV o vía POST /ai-analysis) y al
+                # terminar completa este paso con complete_matching_step,
+                # respetando min_match_score. Si el candidato ya trae score
+                # (CV analizado antes de llegar aquí), se resuelve en línea.
+                score = (
+                    float(candidate.ai_match_score)
+                    if candidate.ai_match_score is not None
+                    else None
+                )
+                minimum = step.config.get("min_match_score")
+                if score is None or (minimum is not None and score < float(minimum)):
+                    step.status = WorkflowStepStatus.ACTIVE
+                    instance.current_position = step.position
+                    return
+            if step.block_type is BlockType.SEND_MESSAGE:
+                # Ejecutor real (Fase 8): encola el mensaje en el outbox (la
+                # misma transacción); el worker lo entrega. Plantilla
+                # inexistente o candidato sin contacto no rompen el flujo:
+                # queda anotado en el paso.
+                await self._queue_step_message(instance, step, candidate)
+            # Automático: se completa de inmediato dejando su efecto.
             self._apply_state(
                 candidate,
                 state_on_complete(step.block_type, step.config),
@@ -236,6 +262,27 @@ class WorkflowEngine:
             instance_id=str(instance.id),
             candidate_id=str(candidate.id),
         )
+
+    async def _queue_step_message(
+        self,
+        instance: WorkflowInstance,
+        step: WorkflowInstanceStep,
+        candidate: Candidate,
+    ) -> None:
+        template_code = str(step.config.get("template_code", ""))
+        try:
+            await MessageService(self._session).queue_from_template(
+                candidate, template_code=template_code, trigger=MessageTrigger.WORKFLOW
+            )
+        except (MessageTemplateNotFoundError, NoRecipientError) as exc:
+            step.comment = f"Mensaje '{template_code}' no encolado: {exc.message}"
+            logger.warning(
+                "workflow_message_skipped",
+                instance_id=str(instance.id),
+                candidate_id=str(candidate.id),
+                template_code=template_code,
+                reason=exc.message,
+            )
 
     def _apply_state(
         self,
@@ -264,11 +311,13 @@ async def complete_matching_step(
     block_type: BlockType,
     score: float | None,
     comment: str,
+    passing_key: str = "passing_score",
 ) -> bool:
     """Ejecutor genérico de bloques con resultado evaluable (psicométrico,
-    examen técnico): si el paso activo del workflow es del tipo dado, lo
-    completa y encadena. Con `passing_score` en la config y score menor, el
-    paso queda activo — la decisión (rechazar o avanzar) es del RH.
+    examen técnico, análisis IA): si el paso activo del workflow es del tipo
+    dado, lo completa y encadena. Con umbral en la config (`passing_key`) y
+    score menor, el paso queda activo — la decisión (rechazar o avanzar) es
+    del RH.
 
     Devuelve True si avanzó el workflow."""
     engine = WorkflowEngine(session)
@@ -289,7 +338,7 @@ async def complete_matching_step(
     )
     if step is None or step.block_type != block_type:
         return False
-    passing = step.config.get("passing_score")
+    passing = step.config.get(passing_key)
     if passing is not None and (score is None or score < float(passing)):
         logger.info(
             "workflow_step_kept_active_below_passing_score",

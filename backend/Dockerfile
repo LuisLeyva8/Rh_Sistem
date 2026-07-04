@@ -11,7 +11,10 @@ COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
 
-RUN pip install --no-cache-dir .
+# Editable: el código se importa desde /app (en dev el bind mount lo
+# reemplaza en vivo; sin -e, los CLIs arq/uvicorn resolvían la copia stale
+# de site-packages y el hot-reload era ilusorio).
+RUN pip install --no-cache-dir -e .
 
 EXPOSE 8000
 

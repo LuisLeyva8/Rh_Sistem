@@ -1,6 +1,6 @@
 # RH-Connect — Estado del Proyecto
 
-> Última actualización: 2026-07-03 · Fases completadas: **1-5** de 11 · Siguiente: **Fase 6 (IA)**
+> Última actualización: 2026-07-03 · Fases completadas: **1-10** de 11 · Siguiente: **Fase 11 (Hardening)**
 
 Plataforma SaaS multi-tenant para automatizar reclutamiento y selección con IA, evaluaciones psicométricas, pruebas técnicas y workflows configurables. La IA recomienda; la decisión de contratación siempre es humana.
 
@@ -70,8 +70,45 @@ Plataforma SaaS multi-tenant para automatizar reclutamiento y selección con IA,
 - **Storage + documentos**: puerto `StoragePort` (Protocol, mismo patrón que `IdentityAdminPort`) con impl MinIO (`app/core/storage.py`, cliente `minio` síncrono en threadpool; sube por endpoint interno y **firma URLs presignadas de 15 min contra `s3_public_endpoint_url`**). Tabla `document` (metadatos; binario en bucket `documents`). Endpoints: upload multipart (PDF/JPEG/PNG/Word, máx 10 MB, filename saneado), listado por candidato, `GET /documents/{id}/download` (URL presignada), DELETE. Deps nuevas: `minio`, `python-multipart`.
 - Transición programática compartida extraída a `app/modules/candidates/transitions.py` (`apply_forward_transition`): la usan workflow engine, asignación psicométrica y portal — solo avanza, omite etapas ya alcanzadas.
 
+### Fase 6 — IA: análisis de CV, exámenes técnicos, consumo por tenant ✅
+- Migración `0005`: `technical_exam`, `exam_result`, `tenant_usage_metric` + RLS, y `ALTER TYPE token_purpose ADD VALUE 'technical_exam'`.
+- **Puerto LLM** (`app/modules/ai/llm.py`): Protocol + impl **Claude API** (SDK `anthropic`, no Gemini — decisión). Structured outputs (`output_config.format` con JSON Schema) → JSON garantizado, sin parseo frágil; PDFs como bloque `document` base64 nativo. Sin `ANTHROPIC_API_KEY` los jobs fallan con error claro, el resto funciona. Prompts versionados en archivos (`ai/prompts/*_v1.md`, `string.Template`); la versión usada queda registrada.
+- **Cola** (`ai/queue.py`, puerto `JobQueuePort` sobre arq/Redis): la IA nunca corre en el request. Tasks del worker: `analyze_candidate_cv`, `generate_technical_exam`, `grade_exam_result` (cada una abre transacción con GUC RLS del tenant).
+- **Análisis de CV** (`ai/service.py`): toma el último CV PDF del expediente, lo manda con el contexto de la vacante y llena `ai_summary`/`ai_match_score`/`ai_match_explanation`. Se encola al subir un CV PDF, vía `POST /candidates/{id}/ai-analysis`, y su resultado completa el bloque `ai_analysis` del workflow.
+- **Ejecutor `ai_analysis` del workflow**: el paso automático ya NO se auto-completa — queda activo esperando el análisis; al terminar, `complete_matching_step` lo completa respetando `min_match_score` (score menor = queda activo, decide RH). Si el candidato ya traía score al activarse, se resuelve en línea. `complete_matching_step` generalizado con `passing_key` (lo usan psicométrico, examen y análisis IA); el portal ya lo reutiliza (se eliminó el duplicado).
+- **Exámenes técnicos** (`app/modules/exams/`): `POST /vacancies/{id}/technical-exams` crea en `generating` y encola; el worker genera con IA (mezcla ~80% opción múltiple / ~20% abiertas con guía), valida con schema Pydantic estricto (`questions.py`) y deja `ready` o `failed` con detalle. RH ve preguntas completas (`GET /technical-exams/{id}`); archivo con `/archive`.
+- **Asignación y aplicación**: `POST /candidates/{id}/technical-exams` congela snapshot, genera enlace mágico (`token_purpose=technical_exam`) y mueve a `technical_exam`; `/cancel` revoca. Portal candidato: `GET/POST /candidate-portal/technical-exam[/answers]` — preguntas sin respuestas correctas ni guías, nunca el score. MC se califica determinista en línea (sin abiertas queda `graded` al instante); con abiertas queda `submitted` y el worker califica con IA (crédito parcial, feedback por pregunta en `grading_detail`). Score normalizado 0-100. Al calificar: completa el paso `technical_exam` del workflow (con `passing_score`) y corren reglas.
+- **Reglas**: nuevo campo `technical_exam_score` (último examen calificado) en la whitelist; el portal ahora valida que el purpose del token coincida con el recurso.
+- **Consumo IA**: una fila en `tenant_usage_metric` por llamada (operación, modelo, versión de prompt, tokens); `GET /api/v1/ai/usage` (tenant_admin) agrega por operación. Base para límites por plan.
+
+### Fase 7 — Entrevistas ✅
+- Migración `0006`: `interview`, `interview_evaluation` + RLS. Módulo `app/modules/interviews/`.
+- **Agenda** (tenant_admin/RH): `POST /candidates/{id}/interviews` (tipo `hr|technical`, fecha, duración, `meeting_provider` google_meet/teams/zoom/other + `meeting_url` — crear la reunión vía API del proveedor exige OAuth por tenant: diferido, el enlace lo pega quien agenda), listado por candidato, `PATCH` reagenda (solo `scheduled`), `/cancel`, `/no-show`. Agendar mueve al candidato a `hr_interview`/`technical_interview` si venía antes.
+- **Rol `interviewer` activado**: `GET /interviews/mine` (su agenda), `GET /interviews/{id}` (solo las suyas; staff ve todas — 404 uniforme para no revelar), `POST /interviews/{id}/evaluation`. Sigue sin acceso a candidatos/expediente.
+- **Evaluación estructurada**: criterios libres con puntaje 1-5 (`scores` JSONB validado) + recomendación (`strong_yes…strong_no`) + fortalezas/debilidades/comentarios. `overall_score` = promedio normalizado 0-100 (comparable con psicométrico/examen). Una evaluación por evaluador por entrevista (unique); varios evaluadores permitidos. Evaluar marca la entrevista `completed`.
+- **Ejecutor del bloque `interview` del workflow**: la evaluación completa el paso activo SOLO si su `interview_type` coincide con el tipo de la entrevista evaluada (evaluar la de RH no completa el paso de la técnica); luego corren reglas `state_changed`.
+
+### Fase 8 — Mensajería ✅
+- Migración `0007`: `message_template`, `message` + RLS. Módulo `app/modules/messaging/`.
+- **Outbox transaccional**: los mensajes se crean `queued` en la MISMA transacción que los origina (manual/workflow/regla) y el cron del worker (`deliver_queued_messages`, cada minuto) los entrega vía puerto `MessageSenderPort` (Protocol; impl dev = `LoggingMessageSender` que solo loguea — SMTP/WhatsApp/SMS se conectan ahí sin tocar el resto). Fallo de entrega → `failed` con detalle, sin reintento automático; todo queda en el expediente.
+- **Plantillas** (`/api/v1/message-templates`, administra tenant_admin, RH consulta): `code` único por tenant (lo referencian bloques y reglas), canal email/whatsapp/sms, `$variables` de `string.Template` con `safe_substitute` (base: `candidate_name`, `candidate_email`, `vacancy_title`; extras del caller, ej. `magic_link`).
+- **Expediente**: `POST /candidates/{id}/messages` (plantilla+variables o ad-hoc canal+body) y `GET` del historial. Destinatario congelado al encolar (email/whatsapp/phone según canal); sin contacto → 400.
+- **Ejecutores reales conectados**: bloque `send_message` del workflow encola al activarse (plantilla inexistente o sin contacto NO rompe el flujo: queda anotado en el paso); acción `send_message` de reglas encola (outcome `success`/`skipped` en bitácora) — se acabó el stub de la Fase 4.
+
+### Fase 9 — Dashboard, Reportes, Ranking ✅
+- Migración `0008`: `candidate_ranking_snapshot` + RLS y `ALTER TYPE ai_operation ADD VALUE 'ranking_explanation'`. Módulo `app/modules/analytics/`.
+- **Dashboard** (tenant_admin/RH, SQL de agregación sobre `candidate_state_history` — para eso es append-only): `GET /analytics/funnel[?vacancy_id]` (candidatos por etapa actual), `GET /analytics/stage-times[?vacancy_id]` (días promedio por etapa vía LEAD sobre el historial; el registro ya escribe la fila inicial `new`), `GET /analytics/overview` (vacantes abiertas, candidatos activos, hired/rejected, días promedio a contratación).
+- **Pesos de ranking** configurables en `tenant.settings.ranking_weights` (default 40 ai_match / 30 psychometric / 20 technical_exam / 10 interview): `GET/PUT /analytics/ranking-weights` (PUT solo tenant_admin). No exigen sumar 100.
+- **Ranking** `GET /vacancies/{id}/ranking`: componentes por candidato (ai_match_score, último psicométrico completado, último examen calificado, promedio de evaluaciones de entrevista) con total que **renormaliza los pesos sobre los componentes ya evaluados** (lo no evaluado no castiga como 0); sin componentes → total None, al final. Excluye rechazados.
+- **Snapshot** `POST /vacancies/{id}/ranking/snapshot`: congela corrida (filas comparten `snapshot_id`, con pesos y componentes usados) y encola `explain_ranking` — el worker genera la explicación IA de TODA la corrida en una sola llamada (structured outputs, prompt `ranking_explanation_v1`, métrica de consumo). `GET .../ranking/snapshot` devuelve el último con explicaciones.
+
+### Fase 10 — OCR + Proctoring ✅
+- Migración `0009`: `proctoring_session`, `proctoring_event` + RLS, `exam_result.scan_object_key`, `ALTER TYPE ai_operation ADD VALUE 'exam_ocr'`. Módulo `app/modules/proctoring/`; bucket `proctoring-evidence` vía `get_proctoring_storage()` (`MinioStorage` ahora parametrizado por bucket).
+- **Proctoring** (portal, JWT del examen): `POST /candidate-portal/proctoring/start` (una activa por examen pendiente), `/events` (el frontend reporta tipos; la **severidad la fija el backend** — tab_switch/paste/fullscreen_exit=medium, window_blur=low, face_missing/multiple_faces/forbidden_device=high), `/events/{id}/evidence` (PNG/JPEG ≤2 MB a MinIO). **Índice de integridad** = 100 − penalizaciones (low 2 / medium 5 / high 12, piso 0); se congela al enviar el examen (el submit cierra la sesión). Staff: sesiones por candidato, detalle con eventos e índice en vivo, URL presignada de evidencia.
+- **OCR de exámenes en papel**: `POST /candidates/{id}/technical-exams/{result_id}/scan` (PDF/PNG/JPEG ≤10 MB, solo `pending`) guarda el escaneo y encola `ocr_exam_scan`; el worker transcribe con Claude vision (prompt `exam_ocr_v1`, PDF como documento nativo / imagen como bloque image — `LLMPort` ganó soporte de imágenes) contra el snapshot de preguntas SIN respuestas correctas, valida y pasa a `submitted` + calificación por la misma ruta del portal (workflow/reglas incluidos). Respuestas ilegibles/incompletas → sigue `pending`, RH re-sube. `run_exam_grading` ya no llama al LLM si no hay abiertas.
+
 ### Estado de verificación
-- **70 tests** en verde (unit + integración contra Postgres real con Keycloak falso y storage fake), incluyendo Fase 5: biblioteca global/tenant con permisos, flujo completo enlace mágico → canje → aplicación → score → estado/historial, revocación, ejecutor de workflow con y sin `passing_score`, regla sobre `psychometric_score`, documentos (upload/list/download/delete). `ruff` y `mypy --strict` limpios. Migraciones `0003`/`0004` aplicadas y RLS verificado en psql (incl. políticas por comando de `psychometric_test`).
+- **101 tests** en verde (unit + integración contra Postgres real con Keycloak/storage/cola/LLM fakes), incluyendo Fase 6: generación de examen (ok y salida inválida → `failed`), flujo MC-only calificado en línea, abiertas → worker con LLM fake → workflow avanza con `passing_score`, regla sobre `technical_exam_score`, subida de CV encola análisis, análisis llena campos IA + métricas de consumo, bloque `ai_analysis` espera y se completa con `min_match_score`. `ruff` y `mypy --strict` limpios. Migraciones `0003`-`0005` aplicadas y RLS verificado.
 - E2E manual verificado en vivo (Fase 3): alta de tenant → tenant admin → usuario RH → login → vacante → candidato → embudo completo hasta `hired` → historial. Aislamiento cross-tenant y RLS comprobados con psql.
 
 ---
@@ -107,17 +144,13 @@ make seed                        # plan Starter + tenant demo + perfiles tenanta
 5. **FastAPI 0.139**: modelo Pydantic en `Query()` no se puede mezclar con query params sueltos en el mismo endpoint (422 espurio) → usar modelos de filtro que extienden `PageParams` (ej. `CandidateFilterParams`).
 6. Métodos llamados `list` en repos/servicios sombrean al builtin en anotaciones posteriores → `from __future__ import annotations` + `builtins.list` en retornos.
 7. Re-importar el realm requiere: `docker compose stop keycloak` → `DROP/CREATE DATABASE keycloak` → `start` (el import solo corre si el realm no existe).
+8. **`pip install .` (sin `-e`) en el Dockerfile copiaba `app` a site-packages**: los console scripts (`uvicorn`, `arq`) no llevan el cwd en `sys.path`, así que importaban esa copia congelada de la imagen y NO el bind mount — el "hot reload" recargaba código viejo (síntoma: el worker registraba funciones que ya no existían en el repo). Fix: `pip install -e .`. Si un contenedor ejecuta código que no está en disco, sospechar de esto y de `__pycache__`.
 
 ---
 
-## 5. Qué falta (Fases 6-11)
+## 5. Qué falta (Fases 7-11)
 
-### ▶ Fase 6 — SIGUIENTE: IA
-- `app/modules/ai/`: cliente Gemini API, prompts versionados en archivos, análisis de CV → llenar `ai_summary`/`ai_match_score`/`ai_match_explanation` del candidato (columnas ya existen), generación de exámenes técnicos (20-30 preguntas), evaluación automática de respuestas. Todo en cola arq, nunca en el request.
-- Insumos ya listos de fases previas: el CV vive en `document` (doc_type `cv`, binario en MinIO vía `StoragePort`); el bloque `ai_analysis` del workflow (config `min_match_score`) espera su ejecutor real; el campo `ai_match_score` ya es condicionable en reglas.
-- `technical_exam`, `exam_result`, `tenant_usage_metric` (consumo IA por tenant).
-
-### Fase 7 — Entrevistas
+### ▶ Fase 7 — SIGUIENTE: Entrevistas
 - `interview`, `interview_evaluation`; integración Meet/Teams/Zoom; captura estructurada (scores 1-5 + recomendación). Aquí se activa el rol `interviewer` (hoy solo existe y está bloqueado de candidatos).
 
 ### Fase 8 — Mensajería

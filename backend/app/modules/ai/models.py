@@ -14,6 +14,8 @@ class AiOperation(StrEnum):
     CV_ANALYSIS = "cv_analysis"
     EXAM_GENERATION = "exam_generation"
     EXAM_GRADING = "exam_grading"
+    RANKING_EXPLANATION = "ranking_explanation"
+    EXAM_OCR = "exam_ocr"
 
 
 class TenantUsageMetric(Base):
