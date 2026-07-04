@@ -10,14 +10,16 @@ from typing import Annotated
 from uuid import UUID
 
 import jwt
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditActor, set_audit_actor
 from app.core.config import get_settings
 from app.core.exceptions import UnauthorizedError
 from app.db.session import get_sessionmaker
+from app.modules.audit.models import AuditActorType
 from app.modules.candidate_portal.models import TokenPurpose
 
 _ISSUER = "rh-connect-backend"
@@ -86,11 +88,23 @@ def decode_candidate_jwt(token: str) -> CandidateAuth:
 
 
 async def get_candidate_auth(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
 ) -> CandidateAuth:
     if credentials is None or not credentials.credentials:
         raise UnauthorizedError("Missing bearer token")
-    return decode_candidate_jwt(credentials.credentials)
+    auth = decode_candidate_jwt(credentials.credentials)
+    # Actor para el middleware de auditoría (Fase 11).
+    set_audit_actor(
+        request,
+        AuditActor(
+            actor_type=AuditActorType.CANDIDATE,
+            actor_id=str(auth.candidate_id),
+            actor_email=None,
+            tenant_id=auth.tenant_id,
+        ),
+    )
+    return auth
 
 
 CurrentCandidate = Annotated[CandidateAuth, Depends(get_candidate_auth)]

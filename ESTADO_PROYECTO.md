@@ -1,6 +1,6 @@
 # RH-Connect — Estado del Proyecto
 
-> Última actualización: 2026-07-03 · Fases completadas: **1-10** de 11 · Siguiente: **Fase 11 (Hardening)**
+> Última actualización: 2026-07-04 · Fases completadas: **1-11 de 11 — plan completo**. Queda solo deuda técnica menor (§5).
 
 Plataforma SaaS multi-tenant para automatizar reclutamiento y selección con IA, evaluaciones psicométricas, pruebas técnicas y workflows configurables. La IA recomienda; la decisión de contratación siempre es humana.
 
@@ -107,8 +107,18 @@ Plataforma SaaS multi-tenant para automatizar reclutamiento y selección con IA,
 - **Proctoring** (portal, JWT del examen): `POST /candidate-portal/proctoring/start` (una activa por examen pendiente), `/events` (el frontend reporta tipos; la **severidad la fija el backend** — tab_switch/paste/fullscreen_exit=medium, window_blur=low, face_missing/multiple_faces/forbidden_device=high), `/events/{id}/evidence` (PNG/JPEG ≤2 MB a MinIO). **Índice de integridad** = 100 − penalizaciones (low 2 / medium 5 / high 12, piso 0); se congela al enviar el examen (el submit cierra la sesión). Staff: sesiones por candidato, detalle con eventos e índice en vivo, URL presignada de evidencia.
 - **OCR de exámenes en papel**: `POST /candidates/{id}/technical-exams/{result_id}/scan` (PDF/PNG/JPEG ≤10 MB, solo `pending`) guarda el escaneo y encola `ocr_exam_scan`; el worker transcribe con Claude vision (prompt `exam_ocr_v1`, PDF como documento nativo / imagen como bloque image — `LLMPort` ganó soporte de imágenes) contra el snapshot de preguntas SIN respuestas correctas, valida y pasa a `submitted` + calificación por la misma ruta del portal (workflow/reglas incluidos). Respuestas ilegibles/incompletas → sigue `pending`, RH re-sube. `run_exam_grading` ya no llama al LLM si no hay abiertas.
 
+### Fase 11 — Hardening ✅
+- Migración `0010`: **`audit_log`** append-only, sin FK a tenant (la bitácora sobrevive limpiezas; operaciones de plataforma con `tenant_id NULL`). RLS por comando: SELECT tenant o bypass; **INSERT solo bypass** (el único camino de escritura es el middleware); sin UPDATE/DELETE ni en GRANT ni en políticas.
+- **Middleware de auditoría** (`app/core/audit.py`): registra todo request mutante (POST/PUT/PATCH/DELETE bajo `/api/`) con actor, tenant, IP y status. El actor lo depositan las dependencias de auth en `request.state.audit_actor` (staff Keycloak = `user`, portal = `candidate`, sin credenciales = `anonymous`) — el middleware no re-verifica tokens. Un fallo al escribir la bitácora nunca tumba la respuesta. Consulta: `GET /api/v1/audit-log` (solo tenant_admin, paginado).
+- **Rate limiting** (`app/core/ratelimit.py`): ventana fija por IP sobre Redis (INCR+EXPIRE), como dependencia FastAPI en los endpoints públicos del portal: general 120/min, `/exchange` 10/min (anti fuerza bruta de tokens). 429 con formato de error uniforme y `retry_after_seconds`. **Fail-open** si Redis cae (se loguea). Respeta `X-Forwarded-For` (primer hop).
+- **Firma de archivos** (`app/core/uploads.py`): magic bytes contra el content-type declarado (PDF/PNG/JPEG/DOC/DOCX) conectado en los 3 uploads: documentos de candidato, escaneo de examen (OCR) y evidencia de proctoring. Un .exe renombrado a .pdf → 400.
+- **Headers de seguridad** en toda respuesta (`app/core/headers.py`): `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`.
+- **Guard de secretos**: con `ENVIRONMENT != dev`, la app se niega a arrancar si `candidate_jwt_secret`, `keycloak_admin_client_secret` o `s3_secret_key` traen su valor de desarrollo.
+- Flags `audit_enabled` / `rate_limit_enabled` en settings — existen para apagarlos en la suite de tests (el conftest los apaga; los tests dedicados los reactivan parcheando Settings); en despliegues van encendidos.
+
 ### Estado de verificación
-- **101 tests** en verde (unit + integración contra Postgres real con Keycloak/storage/cola/LLM fakes), incluyendo Fase 6: generación de examen (ok y salida inválida → `failed`), flujo MC-only calificado en línea, abiertas → worker con LLM fake → workflow avanza con `passing_score`, regla sobre `technical_exam_score`, subida de CV encola análisis, análisis llena campos IA + métricas de consumo, bloque `ai_analysis` espera y se completa con `min_match_score`. `ruff` y `mypy --strict` limpios. Migraciones `0003`-`0005` aplicadas y RLS verificado.
+- **116 tests** en verde (unit + integración contra Postgres real con Keycloak/storage/cola/LLM fakes), incluyendo Fase 11: firma de archivos (exe renombrado → rechazo), rate limit (bloquea al límite, fail-open sin Redis, flag off), headers, secretos default, middleware de auditoría (mutante escribe fila, GET no, anónimo queda `anonymous`, tenant_admin solo ve su bitácora, RH 403). `ruff` y `mypy --strict` limpios. Migraciones `0003`-`0010` aplicadas y RLS verificado.
+- Fase 11 verificada en vivo contra el compose: headers presentes en `/health`, `/exchange` devuelve 429 al request 11 del minuto, las filas de auditoría aparecen en `audit_log` (con los 429 incluidos) y `pg_policy` muestra solo `audit_log_select` + `audit_log_insert`.
 - E2E manual verificado en vivo (Fase 3): alta de tenant → tenant admin → usuario RH → login → vacante → candidato → embudo completo hasta `hired` → historial. Aislamiento cross-tenant y RLS comprobados con psql.
 
 ---
@@ -148,30 +158,19 @@ make seed                        # plan Starter + tenant demo + perfiles tenanta
 
 ---
 
-## 5. Qué falta (Fases 7-11)
-
-### ▶ Fase 7 — SIGUIENTE: Entrevistas
-- `interview`, `interview_evaluation`; integración Meet/Teams/Zoom; captura estructurada (scores 1-5 + recomendación). Aquí se activa el rol `interviewer` (hoy solo existe y está bloqueado de candidatos).
-
-### Fase 8 — Mensajería
-- `message`, `message_template`; adapters email/WhatsApp/SMS (patrón ya definido: Protocol como puerto, igual que `IdentityAdminPort`). Todo envío queda en el expediente.
-
-### Fase 9 — Dashboard, Reportes, Ranking
-- Embudo y tiempos por etapa salen de `candidate_state_history` (por eso es append-only). Ranking ponderado configurable en `tenant.settings` (default 40/30/20/10) + `candidate_ranking_snapshot` con explicación IA.
-
-### Fase 10 — OCR + Proctoring
-- `proctoring_session`/`proctoring_event`, índice de integridad; OCR de exámenes escaneados (evidencias a MinIO, bucket `proctoring-evidence` ya creado).
-
-### Fase 11 — Hardening
-- `audit_log` (tabla diseñada en el ER, no creada), rate limiting, sanitización de uploads, revisión de seguridad, más cobertura de tests, documentación final.
+## 5. Deuda técnica pendiente (plan de 11 fases completo)
 
 ### Deuda técnica menor acumulada
 - Frontend: solo login + perfil; no hay UI de tenants/users/vacantes/candidatos (se decidió priorizar backend; construir UI por feature cuando toque).
 - Deshabilitar Direct Access Grants del client web en producción (habilitado solo para pruebas curl en dev).
+- Adapters reales de mensajería (SMTP/WhatsApp/SMS): en dev entrega `LoggingMessageSender`; se conectan implementando `MessageSenderPort`.
+- Crear reuniones vía API de Meet/Teams/Zoom exige OAuth por tenant (diferido); hoy el enlace lo pega quien agenda.
+- Sin retención/archivado de `audit_log` (crece indefinidamente; definir política cuando haya volumen real).
+- Rate limiting solo cubre el portal público; los endpoints staff quedan tras Keycloak (añadir límites ahí si algún tenant abusa).
 - El ER completo de referencia (todas las entidades futuras) está en la conversación de la Fase 0; las memorias del proyecto (`rh-connect-project`, `rh-connect-decisions`) guardan las decisiones clave.
 
 ---
 
 ## 6. Para retomar en una sesión nueva
 
-Decir: **"continúa con la Fase 4"**. Contexto mínimo que el asistente ya tiene en memoria persistente: fases completadas, decisiones de arquitectura, gotchas. Este archivo es la referencia humana; ante conflicto, manda lo que está en el código.
+El plan de 11 fases está completo. Para trabajo nuevo (UI del frontend, adapters de mensajería, deuda de §5), basta con nombrarlo. Contexto mínimo que el asistente ya tiene en memoria persistente: fases completadas, decisiones de arquitectura, gotchas. Este archivo es la referencia humana; ante conflicto, manda lo que está en el código.

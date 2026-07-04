@@ -17,6 +17,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.storage import StoragePort
+from app.core.uploads import validate_file_signature
 from app.modules.candidate_portal.security import CandidateAuth
 from app.modules.exams.models import ExamResultStatus
 from app.modules.exams.repository import ExamResultRepository
@@ -177,6 +178,7 @@ class ProctoringService:
             raise InvalidEvidenceError(f"unsupported content type {content_type}")
         if len(data) > MAX_EVIDENCE_BYTES:
             raise InvalidEvidenceError("evidence exceeds 2 MB")
+        validate_file_signature(content_type, data)
         extension = "png" if content_type == "image/png" else "jpg"
         key = f"{auth.tenant_id}/{session_row.id}/{uuid4()}.{extension}"
         await storage.put_object(key, data, content_type)

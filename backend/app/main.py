@@ -9,12 +9,16 @@ from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy import text
 
+from app.core.audit import register_audit_middleware
 from app.core.config import get_settings
 from app.core.error_handlers import register_error_handlers
+from app.core.headers import register_security_headers
 from app.core.logging import configure_logging
+from app.core.ratelimit import dispose_redis
 from app.db.session import dispose_engine, get_engine
 from app.modules.ai.router import router as ai_router
 from app.modules.analytics.router import router as analytics_router
+from app.modules.audit.router import router as audit_router
 from app.modules.candidate_portal.router import router as candidate_portal_router
 from app.modules.candidates.router import router as candidates_router
 from app.modules.documents.router import router as documents_router
@@ -41,8 +45,14 @@ logger = structlog.get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    logger.info("app_startup", environment=get_settings().environment)
+    settings = get_settings()
+    if settings.environment != "dev" and (leaked := settings.default_secrets_in_use()):
+        raise RuntimeError(
+            f"Secretos con valor de desarrollo en '{settings.environment}': {leaked}"
+        )
+    logger.info("app_startup", environment=settings.environment)
     yield
+    await dispose_redis()
     await dispose_engine()
     logger.info("app_shutdown")
 
@@ -66,6 +76,8 @@ def create_app() -> FastAPI:
     )
 
     register_error_handlers(app)
+    register_audit_middleware(app)
+    register_security_headers(app)
     app.include_router(users_router)
     app.include_router(tenants_admin_router)
     app.include_router(vacancies_router)
@@ -88,6 +100,7 @@ def create_app() -> FastAPI:
     app.include_router(analytics_router)
     app.include_router(proctoring_portal_router)
     app.include_router(proctoring_router)
+    app.include_router(audit_router)
 
     @app.get("/health", tags=["health"])
     async def health() -> dict[str, str]:

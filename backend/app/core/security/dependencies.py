@@ -2,9 +2,10 @@ from collections.abc import Callable, Coroutine
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.audit import AuditActor, set_audit_actor
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.security.keycloak import (
     AuthenticatedUser,
@@ -12,17 +13,30 @@ from app.core.security.keycloak import (
     Role,
     get_token_validator,
 )
+from app.modules.audit.models import AuditActorType
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
     validator: Annotated[KeycloakTokenValidator, Depends(get_token_validator)],
 ) -> AuthenticatedUser:
     if credentials is None or not credentials.credentials:
         raise UnauthorizedError("Missing bearer token")
-    return await validator.validate(credentials.credentials)
+    user = await validator.validate(credentials.credentials)
+    # Actor para el middleware de auditoría (Fase 11).
+    set_audit_actor(
+        request,
+        AuditActor(
+            actor_type=AuditActorType.USER,
+            actor_id=user.sub,
+            actor_email=user.email,
+            tenant_id=user.tenant_id,
+        ),
+    )
+    return user
 
 
 CurrentUser = Annotated[AuthenticatedUser, Depends(get_current_user)]

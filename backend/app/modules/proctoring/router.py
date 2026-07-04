@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, UploadFile
 
+from app.core.ratelimit import rate_limit
 from app.core.security.dependencies import CurrentTenantId, require_role
 from app.core.security.keycloak import Role
 from app.core.storage import StoragePort, get_proctoring_storage
@@ -25,7 +26,10 @@ ProctoringStorageDep = Annotated[StoragePort, Depends(get_proctoring_storage)]
 # ---------------------------------------------------------------------- #
 
 portal_router = APIRouter(
-    prefix="/api/v1/candidate-portal/proctoring", tags=["proctoring"]
+    prefix="/api/v1/candidate-portal/proctoring",
+    tags=["proctoring"],
+    # Mismo límite general del portal público; los eventos llegan en lote.
+    dependencies=[Depends(rate_limit("portal", limit=120, window_seconds=60))],
 )
 
 

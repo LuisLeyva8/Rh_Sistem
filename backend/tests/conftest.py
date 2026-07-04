@@ -1,6 +1,13 @@
+import os
 import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
+
+# Antes de que cualquier import de la app cachee Settings: la suite corre con
+# auditoría y rate limiting apagados (los tests dedicados los reactivan
+# parcheando la instancia cacheada de Settings).
+os.environ.setdefault("AUDIT_ENABLED", "false")
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 
 import jwt
 import pytest

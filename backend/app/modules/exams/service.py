@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import structlog
 
 from app.core.storage import StoragePort
+from app.core.uploads import validate_file_signature
 from app.modules.ai.queue import JobQueuePort
 from app.modules.candidate_portal.models import TokenPurpose
 from app.modules.candidate_portal.tokens import TokenRepository, build_magic_link
@@ -207,6 +208,7 @@ class ExamAssignmentService:
             raise UnsupportedFileTypeError(content_type, list(SCAN_CONTENT_TYPES))
         if len(data) > MAX_SCAN_BYTES:
             raise FileTooLargeError(len(data), MAX_SCAN_BYTES)
+        validate_file_signature(content_type, data)
 
         extensions = {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg"}
         key = f"{tenant_id}/exam-scans/{result_id}/{uuid4()}.{extensions[content_type]}"

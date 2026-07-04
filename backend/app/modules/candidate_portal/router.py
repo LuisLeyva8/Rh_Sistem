@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
+from app.core.ratelimit import rate_limit
 from app.db.session import PlatformSession
 from app.modules.ai.queue import JobQueuePort, get_job_queue
 from app.modules.candidate_portal.schemas import (
@@ -20,10 +21,20 @@ from app.modules.candidate_portal.schemas import (
 from app.modules.candidate_portal.security import CurrentCandidate, PortalSession
 from app.modules.candidate_portal.service import PortalService
 
-router = APIRouter(prefix="/api/v1/candidate-portal", tags=["candidate-portal"])
+router = APIRouter(
+    prefix="/api/v1/candidate-portal",
+    tags=["candidate-portal"],
+    # Endpoints públicos (sin Keycloak): límite general por IP.
+    dependencies=[Depends(rate_limit("portal", limit=120, window_seconds=60))],
+)
 
 
-@router.post("/exchange", response_model=ExchangeResponse)
+@router.post(
+    "/exchange",
+    response_model=ExchangeResponse,
+    # El canje es el blanco de fuerza bruta de tokens: límite estricto.
+    dependencies=[Depends(rate_limit("portal-exchange", limit=10, window_seconds=60))],
+)
 async def exchange_magic_link(
     # Sesión de plataforma: el enlace llega sin contexto de tenant; el
     # lookup es por hash y el resto del portal ya corre tenant-scoped.

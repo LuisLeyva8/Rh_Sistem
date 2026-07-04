@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 import structlog
 
 from app.core.storage import StoragePort
+from app.core.uploads import validate_file_signature
 from app.modules.ai.queue import JobQueuePort
 from app.modules.candidates.exceptions import CandidateNotFoundError
 from app.modules.candidates.repository import CandidateRepository
@@ -67,6 +68,7 @@ class DocumentService:
             raise UnsupportedFileTypeError(content_type, ALLOWED_CONTENT_TYPES)
         if len(data) > MAX_FILE_BYTES:
             raise FileTooLargeError(len(data), MAX_FILE_BYTES)
+        validate_file_signature(content_type, data)
 
         safe_name = _safe_filename(file_name)
         object_key = f"{tenant_id}/{candidate_id}/{uuid4()}-{safe_name}"

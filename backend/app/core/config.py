@@ -49,6 +49,21 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    # Hardening (Fase 11). Los flags existen para poder apagarlos en la
+    # suite de tests; en despliegues reales van encendidos.
+    audit_enabled: bool = True
+    rate_limit_enabled: bool = True
+
+    def default_secrets_in_use(self) -> list[str]:
+        """Secretos con su valor de desarrollo. Fuera de dev, arrancar así
+        es un error de despliegue y la app se niega a levantar."""
+        defaults = {
+            "candidate_jwt_secret": "dev-candidate-jwt-secret-change-me",
+            "keycloak_admin_client_secret": "dev-api-secret",
+            "s3_secret_key": "minioadmin",
+        }
+        return [name for name, value in defaults.items() if getattr(self, name) == value]
+
     @property
     def keycloak_jwks_url(self) -> str:
         return (

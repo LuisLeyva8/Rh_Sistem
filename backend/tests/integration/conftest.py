@@ -24,6 +24,7 @@ from app.modules.ai import models as _ai_models  # noqa: F401
 from app.modules.ai.llm import LLMResult
 from app.modules.ai.queue import get_job_queue
 from app.modules.analytics import models as _analytics_models  # noqa: F401
+from app.modules.audit import models as _audit_models  # noqa: F401
 from app.modules.candidate_portal import models as _portal_models  # noqa: F401
 from app.modules.candidate_portal.security import CurrentCandidate, get_portal_session
 from app.modules.candidates import models as _candidates_models  # noqa: F401
@@ -84,7 +85,7 @@ async def db_sessionmaker() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     async with engine.begin() as connection:
         await connection.execute(
             text(
-                "TRUNCATE proctoring_event, proctoring_session, "
+                "TRUNCATE audit_log, proctoring_event, proctoring_session, "
                 "candidate_ranking_snapshot, message, message_template, "
                 "interview_evaluation, interview, "
                 "tenant_usage_metric, exam_result, technical_exam, "
