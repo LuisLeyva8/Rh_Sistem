@@ -1,0 +1,193 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Plus, Trash2 } from 'lucide-react';
+import { useFieldArray, useForm } from 'react-hook-form';
+import { z } from 'zod';
+import type { TestCreate, TestDetailRead } from '../../../api/types';
+import { Button } from '../../../shared/components/Button';
+import { TextAreaField, TextField } from '../../../shared/components/FormField';
+import { toQuestions } from '../types';
+
+const questionSchema = z.object({
+  text: z.string().trim().min(1, 'La pregunta es obligatoria'),
+  category: z.string(),
+  options: z.array(z.object({ value: z.string().trim().min(1, 'Opción vacía') })).min(2, 'Agrega al menos 2 opciones'),
+});
+
+const schema = z.object({
+  name: z.string().trim().min(1, 'El nombre es obligatorio'),
+  description: z.string(),
+  instructions: z.string(),
+  time_limit_minutes: z.string().regex(/^\d*$/, 'Solo números'),
+  questions: z.array(questionSchema).min(1, 'Agrega al menos una pregunta'),
+});
+
+export type TestFormValues = z.infer<typeof schema>;
+
+function toPayload(values: TestFormValues): TestCreate {
+  return {
+    name: values.name,
+    description: values.description.trim() || null,
+    instructions: values.instructions.trim() || null,
+    time_limit_minutes: values.time_limit_minutes ? Number(values.time_limit_minutes) : null,
+    questions: values.questions.map((q) => ({
+      text: q.text,
+      category: q.category.trim() || undefined,
+      options: q.options.map((o) => o.value),
+    })),
+  };
+}
+
+function toFormValues(test?: TestDetailRead): TestFormValues {
+  const questions = test ? toQuestions(test.questions) : [];
+  return {
+    name: test?.name ?? '',
+    description: test?.description ?? '',
+    instructions: test?.instructions ?? '',
+    time_limit_minutes: test?.time_limit_minutes != null ? String(test.time_limit_minutes) : '',
+    questions: questions.length
+      ? questions.map((q) => ({ text: q.text, category: q.category ?? '', options: q.options.map((value) => ({ value })) }))
+      : [{ text: '', category: '', options: [{ value: '' }, { value: '' }] }],
+  };
+}
+
+function QuestionOptions({ questionIndex, control, register, errors }: {
+  questionIndex: number;
+  control: ReturnType<typeof useForm<TestFormValues>>['control'];
+  register: ReturnType<typeof useForm<TestFormValues>>['register'];
+  errors: ReturnType<typeof useForm<TestFormValues>>['formState']['errors'];
+}) {
+  const { fields, append, remove } = useFieldArray({ control, name: `questions.${questionIndex}.options` });
+
+  return (
+    <div className="space-y-2">
+      {fields.map((field, optionIndex) => (
+        <div key={field.id} className="flex items-center gap-2">
+          <div className="flex-1">
+            <TextField
+              label={`Opción ${optionIndex + 1}`}
+              error={errors.questions?.[questionIndex]?.options?.[optionIndex]?.value?.message}
+              {...register(`questions.${questionIndex}.options.${optionIndex}.value`)}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mt-6"
+            disabled={fields.length <= 2}
+            onClick={() => remove(optionIndex)}
+          >
+            <Trash2 className="h-4 w-4 text-red-500" aria-hidden />
+          </Button>
+        </div>
+      ))}
+      <Button type="button" variant="secondary" size="sm" onClick={() => append({ value: '' })}>
+        <Plus className="h-4 w-4" aria-hidden />
+        Agregar opción
+      </Button>
+    </div>
+  );
+}
+
+interface TestFormProps {
+  test?: TestDetailRead;
+  onSubmit: (payload: TestCreate) => void;
+  submitting: boolean;
+  onCancel: () => void;
+}
+
+export function TestForm({ test, onSubmit, submitting, onCancel }: TestFormProps) {
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<TestFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: toFormValues(test),
+  });
+  const { fields, append, remove } = useFieldArray({ control, name: 'questions' });
+
+  return (
+    <form
+      onSubmit={handleSubmit((values) => onSubmit(toPayload(values)))}
+      className="space-y-5 rounded-lg border border-slate-200 bg-white p-6"
+      noValidate
+    >
+      <TextField label="Nombre de la prueba" required error={errors.name?.message} {...register('name')} />
+      <TextAreaField label="Descripción" rows={2} error={errors.description?.message} {...register('description')} />
+      <TextAreaField
+        label="Instrucciones para el candidato"
+        rows={2}
+        error={errors.instructions?.message}
+        {...register('instructions')}
+      />
+      <TextField
+        label="Límite de tiempo (minutos)"
+        inputMode="numeric"
+        placeholder="Sin límite"
+        error={errors.time_limit_minutes?.message}
+        {...register('time_limit_minutes')}
+      />
+
+      <div className="space-y-4 border-t border-slate-100 pt-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-slate-700">Preguntas</h3>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => append({ text: '', category: '', options: [{ value: '' }, { value: '' }] })}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            Agregar pregunta
+          </Button>
+        </div>
+        {errors.questions?.root?.message && <p className="text-xs text-red-600">{errors.questions.root.message}</p>}
+
+        {fields.map((field, index) => (
+          <div key={field.id} className="space-y-3 rounded-md border border-slate-200 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex-1 space-y-3">
+                <TextAreaField
+                  label={`Pregunta ${index + 1}`}
+                  rows={2}
+                  error={errors.questions?.[index]?.text?.message}
+                  {...register(`questions.${index}.text`)}
+                />
+                <TextField
+                  label="Categoría / dimensión (opcional)"
+                  placeholder="Ej. Liderazgo"
+                  error={errors.questions?.[index]?.category?.message}
+                  {...register(`questions.${index}.category`)}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={fields.length <= 1}
+                onClick={() => remove(index)}
+              >
+                <Trash2 className="h-4 w-4 text-red-500" aria-hidden />
+              </Button>
+            </div>
+            {errors.questions?.[index]?.options?.message && (
+              <p className="text-xs text-red-600">{errors.questions[index]?.options?.message}</p>
+            )}
+            <QuestionOptions questionIndex={index} control={control} register={register} errors={errors} />
+          </div>
+        ))}
+      </div>
+
+      <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit" loading={submitting}>
+          {test ? 'Guardar cambios' : 'Crear prueba'}
+        </Button>
+      </div>
+    </form>
+  );
+}

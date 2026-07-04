@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import type { UserCreate } from '../../../api/types';
+import { ROLE_LABELS } from '../../../auth/roles';
+import { Button } from '../../../shared/components/Button';
+import { SelectField, TextField } from '../../../shared/components/FormField';
+import { Modal } from '../../../shared/components/Modal';
+
+const ROLE_OPTIONS = [
+  { value: 'rh', label: ROLE_LABELS.rh },
+  { value: 'interviewer', label: ROLE_LABELS.interviewer },
+];
+
+interface UserFormModalProps {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (payload: UserCreate) => void;
+  submitting: boolean;
+}
+
+/** Solo alta de personal operativo (rh/interviewer); edición usa UserUpdate por separado. */
+export function UserFormModal({ open, onClose, onSubmit, submitting }: UserFormModalProps) {
+  const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<UserCreate['role']>('rh');
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const [requirePasswordChange, setRequirePasswordChange] = useState(true);
+
+  const reset = () => {
+    setEmail('');
+    setFullName('');
+    setPhone('');
+    setRole('rh');
+    setTemporaryPassword('');
+    setRequirePasswordChange(true);
+  };
+
+  const close = () => {
+    reset();
+    onClose();
+  };
+
+  const canSubmit = email.trim() && fullName.trim() && temporaryPassword.length >= 8;
+
+  return (
+    <Modal open={open} onClose={close} title="Nuevo usuario">
+      <div className="space-y-4">
+        <TextField label="Correo" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+        <TextField label="Nombre completo" required value={fullName} onChange={(event) => setFullName(event.target.value)} />
+        <TextField label="Teléfono" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        <SelectField
+          label="Rol"
+          required
+          options={ROLE_OPTIONS}
+          value={role}
+          onChange={(event) => setRole(event.target.value as UserCreate['role'])}
+        />
+        <TextField
+          label="Contraseña temporal"
+          type="text"
+          required
+          placeholder="Mínimo 8 caracteres"
+          value={temporaryPassword}
+          onChange={(event) => setTemporaryPassword(event.target.value)}
+        />
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={requirePasswordChange}
+            onChange={(event) => setRequirePasswordChange(event.target.checked)}
+          />
+          Pedir cambio de contraseña en el primer acceso
+        </label>
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <Button type="button" variant="secondary" onClick={close}>
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            disabled={!canSubmit}
+            loading={submitting}
+            onClick={() =>
+              onSubmit({
+                email: email.trim(),
+                full_name: fullName.trim(),
+                phone: phone.trim() || null,
+                role,
+                temporary_password: temporaryPassword,
+                require_password_change: requirePasswordChange,
+              })
+            }
+          >
+            Crear usuario
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

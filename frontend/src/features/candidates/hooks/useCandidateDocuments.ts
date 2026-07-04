@@ -1,0 +1,58 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../../api/client';
+import type { AnalysisQueuedResponse, DocumentRead, DocumentType, DownloadUrlRead } from '../../../api/types';
+
+const DOCS_KEY = (candidateId: string) => ['candidates', 'documents', candidateId] as const;
+
+export function useCandidateDocuments(candidateId: string) {
+  return useQuery({
+    queryKey: DOCS_KEY(candidateId),
+    queryFn: async () => {
+      const { data } = await api.get<DocumentRead[]>(`/api/v1/candidates/${candidateId}/documents`);
+      return data;
+    },
+    enabled: Boolean(candidateId),
+  });
+}
+
+export function useUploadCandidateDocument(candidateId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ file, docType }: { file: File; docType: DocumentType }) => {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('doc_type', docType);
+      const { data } = await api.post<DocumentRead>(`/api/v1/candidates/${candidateId}/documents`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: DOCS_KEY(candidateId) }),
+  });
+}
+
+export function useDeleteDocument(candidateId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (documentId: string) => {
+      await api.delete(`/api/v1/documents/${documentId}`);
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: DOCS_KEY(candidateId) }),
+  });
+}
+
+export async function getDocumentDownloadUrl(documentId: string): Promise<string> {
+  const { data } = await api.get<DownloadUrlRead>(`/api/v1/documents/${documentId}/download`);
+  return data.url;
+}
+
+export function useTriggerAiAnalysis(candidateId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.post<AnalysisQueuedResponse>(`/api/v1/candidates/${candidateId}/ai-analysis`);
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['candidates', 'detail', candidateId] }),
+  });
+}

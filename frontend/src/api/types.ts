@@ -1,0 +1,156 @@
+import type { components } from './schema';
+
+/** Acceso corto a los schemas generados del OpenAPI del backend. */
+export type Schemas = components['schemas'];
+
+export type Me = Schemas['AuthenticatedUser'];
+export type VacancyRead = Schemas['VacancyRead'];
+export type VacancyCreate = Schemas['VacancyCreate'];
+export type VacancyUpdate = Schemas['VacancyUpdate'];
+export type VacancyStatus = Schemas['VacancyStatus'];
+export type ContractType = Schemas['ContractType'];
+export type WorkMode = Schemas['WorkMode'];
+export type Seniority = Schemas['Seniority'];
+export type RecruitmentSource = Schemas['RecruitmentSource'];
+export type CandidateRead = Schemas['CandidateRead'];
+export type CandidateCreate = Schemas['CandidateCreate'];
+export type CandidateUpdate = Schemas['CandidateUpdate'];
+export type CandidateState = Schemas['CandidateState'];
+export type OverviewRead = Schemas['OverviewRead'];
+export type FunnelRead = Schemas['FunnelRead'];
+export type StageTimeRead = Schemas['StageTimeRead'];
+export type UserRead = Schemas['UserRead'];
+export type UserCreate = Schemas['UserCreate'];
+export type UserUpdate = Schemas['UserUpdate'];
+export type UserStatus = Schemas['UserStatus'];
+export type PasswordReset = Schemas['PasswordReset'];
+export type Role = Schemas['Role'];
+
+export type PlanRead = Schemas['PlanRead'];
+export type PlanCreate = Schemas['PlanCreate'];
+export type PlanUpdate = Schemas['PlanUpdate'];
+
+export type TenantRead = Schemas['TenantRead'];
+export type TenantCreate = Schemas['TenantCreate'];
+export type TenantUpdate = Schemas['TenantUpdate'];
+export type TenantStatus = Schemas['TenantStatus'];
+export type TenantAdminCreate = Schemas['TenantAdminCreate'];
+
+export type StateHistoryRead = Schemas['StateHistoryRead'];
+export type StateTrigger = Schemas['StateTrigger'];
+export type TransitionRequest = Schemas['TransitionRequest'];
+export type NoteRead = Schemas['NoteRead'];
+export type NoteCreate = Schemas['NoteCreate'];
+
+export type ResultRead = Schemas['ResultRead'];
+export type ResultStatus = Schemas['ResultStatus'];
+export type AssignRequest = Schemas['AssignRequest'];
+export type AssignmentRead = Schemas['AssignmentRead'];
+export type TestRead = Schemas['TestRead'];
+
+export type ExamRead = Schemas['ExamRead'];
+export type ExamCreate = Schemas['ExamCreate'];
+export type ExamDetailRead = Schemas['ExamDetailRead'];
+export type ExamStatus = Schemas['ExamStatus'];
+export type ExamResultRead = Schemas['ExamResultRead'];
+export type ExamResultStatus = Schemas['ExamResultStatus'];
+export type AssignExamRequest = Schemas['AssignExamRequest'];
+export type ExamAssignmentRead = Schemas['ExamAssignmentRead'];
+
+export type TestCreate = Schemas['TestCreate'];
+export type TestUpdate = Schemas['TestUpdate'];
+export type TestDetailRead = Schemas['TestDetailRead'];
+
+export type DocumentRead = Schemas['DocumentRead'];
+export type DocumentType = Schemas['DocumentType'];
+export type DownloadUrlRead = Schemas['DownloadUrlRead'];
+
+export type AnalysisQueuedResponse = Schemas['AnalysisQueuedResponse'];
+
+export type InterviewRead = Schemas['InterviewRead'];
+export type InterviewCreate = Schemas['InterviewCreate'];
+export type InterviewKind = Schemas['InterviewKind'];
+export type InterviewStatus = Schemas['InterviewStatus'];
+export type MeetingProvider = Schemas['MeetingProvider'];
+
+export type MessageRead = Schemas['MessageRead'];
+export type MessageChannel = Schemas['MessageChannel'];
+export type MessageStatus = Schemas['MessageStatus'];
+export type MessageTrigger = Schemas['MessageTrigger'];
+export type SendMessageRequest = Schemas['SendMessageRequest'];
+
+export type SessionRead = Schemas['SessionRead'];
+export type SessionDetailRead = Schemas['SessionDetailRead'];
+export type ProctoringSessionStatus = Schemas['ProctoringSessionStatus'];
+export type ProctoringEventType = Schemas['ProctoringEventType'];
+export type ProctoringSeverity = Schemas['ProctoringSeverity'];
+export type EventRead = Schemas['EventRead'];
+export type EvidenceUrlRead = Schemas['EvidenceUrlRead'];
+
+export type InstanceDetailRead = Schemas['InstanceDetailRead'];
+export type StepRead = Schemas['StepRead'];
+export type WorkflowInstanceStatus = Schemas['WorkflowInstanceStatus'];
+export type WorkflowStepStatus = Schemas['WorkflowStepStatus'];
+export type AdvanceRequest = Schemas['AdvanceRequest'];
+
+export type WorkflowTemplateRead = Schemas['app__modules__workflows__schemas__TemplateRead'];
+export type WorkflowTemplateCreate = Schemas['app__modules__workflows__schemas__TemplateCreate'];
+export type WorkflowTemplateUpdate = Schemas['app__modules__workflows__schemas__TemplateUpdate'];
+export type WorkflowTemplateStatus = Schemas['WorkflowTemplateStatus'];
+export type TemplateDetailRead = Schemas['TemplateDetailRead'];
+export type BlockRead = Schemas['BlockRead'];
+export type BlockDefinition = Schemas['BlockDefinition'];
+export type BlocksReplaceRequest = Schemas['BlocksReplaceRequest'];
+export type BlockType = Schemas['BlockType'];
+export type ExecutionMode = Schemas['ExecutionMode'];
+
+export type EvaluationCreate = Schemas['EvaluationCreate'];
+export type EvaluationRead = Schemas['EvaluationRead'];
+export type Recommendation = Schemas['Recommendation'];
+
+export type MessageTemplateRead = Schemas['app__modules__messaging__schemas__TemplateRead'];
+export type MessageTemplateCreate = Schemas['app__modules__messaging__schemas__TemplateCreate'];
+export type MessageTemplateUpdate = Schemas['app__modules__messaging__schemas__TemplateUpdate'];
+
+export type RuleRead = Schemas['RuleRead'];
+export type RuleCreate = Schemas['RuleCreate'];
+export type RuleUpdate = Schemas['RuleUpdate'];
+export type RuleEventType = Schemas['RuleEventType'];
+export type RuleOutcome = Schemas['RuleOutcome'];
+export type ExecutionLogRead = Schemas['ExecutionLogRead'];
+export type ConditionField = Schemas['ConditionField'];
+export type ConditionLeaf = Schemas['ConditionLeaf'];
+export type ConditionGroup = Schemas['ConditionGroup'];
+export type TransitionStateAction = Schemas['TransitionStateAction'];
+export type AdvanceWorkflowAction = Schemas['AdvanceWorkflowAction'];
+export type SendMessageAction = Schemas['SendMessageAction'];
+export type RuleAction = TransitionStateAction | AdvanceWorkflowAction | SendMessageAction;
+export type RuleCondition = ConditionLeaf | ConditionGroup;
+
+export type RankingRead = Schemas['RankingRead'];
+export type RankingEntry = Schemas['RankingEntry'];
+export type RankingWeights = Schemas['RankingWeights'];
+export type SnapshotRead = Schemas['SnapshotRead'];
+export type SnapshotEntryRead = Schemas['SnapshotEntryRead'];
+
+export type AuditLogRead = Schemas['AuditLogRead'];
+export type AuditActorType = Schemas['AuditActorType'];
+
+export type ExchangeResponse = Schemas['ExchangeResponse'];
+export type PsychometricView = Schemas['PsychometricView'];
+export type TechnicalExamView = Schemas['TechnicalExamView'];
+export type SubmitAnswersRequest = Schemas['SubmitAnswersRequest'];
+export type SubmitAnswersResponse = Schemas['SubmitAnswersResponse'];
+export type SubmitExamAnswersRequest = Schemas['SubmitExamAnswersRequest'];
+export type SubmitExamAnswersResponse = Schemas['SubmitExamAnswersResponse'];
+export type ReportEventsRequest = Schemas['ReportEventsRequest'];
+export type SessionStartResponse = Schemas['SessionStartResponse'];
+
+/** Página genérica del backend (`Page_X_`). */
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  size: number;
+  pages?: number | null;
+}
