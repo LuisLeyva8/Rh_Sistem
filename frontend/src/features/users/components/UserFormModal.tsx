@@ -25,6 +25,7 @@ export function UserFormModal({ open, onClose, onSubmit, submitting }: UserFormM
   const [role, setRole] = useState<UserCreate['role']>('rh');
   const [temporaryPassword, setTemporaryPassword] = useState('');
   const [requirePasswordChange, setRequirePasswordChange] = useState(true);
+  const [canCreateVacancies, setCanCreateVacancies] = useState(true);
 
   const reset = () => {
     setEmail('');
@@ -33,6 +34,7 @@ export function UserFormModal({ open, onClose, onSubmit, submitting }: UserFormM
     setRole('rh');
     setTemporaryPassword('');
     setRequirePasswordChange(true);
+    setCanCreateVacancies(true);
   };
 
   const close = () => {
@@ -55,6 +57,16 @@ export function UserFormModal({ open, onClose, onSubmit, submitting }: UserFormM
           value={role}
           onChange={(event) => setRole(event.target.value as UserCreate['role'])}
         />
+        {role === 'rh' && (
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={canCreateVacancies}
+              onChange={(event) => setCanCreateVacancies(event.target.checked)}
+            />
+            Puede crear vacantes
+          </label>
+        )}
         <TextField
           label="Contraseña temporal"
           type="text"
@@ -85,6 +97,7 @@ export function UserFormModal({ open, onClose, onSubmit, submitting }: UserFormM
                 full_name: fullName.trim(),
                 phone: phone.trim() || null,
                 role,
+                permissions: role === 'rh' ? { can_create_vacancies: canCreateVacancies } : null,
                 temporary_password: temporaryPassword,
                 require_password_change: requirePasswordChange,
               })

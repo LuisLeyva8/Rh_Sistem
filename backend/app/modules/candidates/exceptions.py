@@ -13,7 +13,7 @@ class DuplicateCandidateError(ConflictError):
 
 class VacancyNotOpenError(DomainError):
     def __init__(self) -> None:
-        super().__init__("Candidates can only be registered on open vacancies")
+        super().__init__("Candidates can only be registered on an open vacancy")
 
 
 class InvalidStateTransitionError(DomainError):

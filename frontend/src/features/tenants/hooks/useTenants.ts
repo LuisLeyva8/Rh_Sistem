@@ -52,11 +52,48 @@ export function useUpdateTenant(tenantId: string) {
   });
 }
 
+export function useTenantUsers(tenantId: string, page: number, size = 20) {
+  return useQuery({
+    queryKey: ['tenants', 'users', tenantId, page, size] as const,
+    queryFn: async () => {
+      const { data } = await api.get<Page<UserRead>>(`/api/v1/admin/tenants/${tenantId}/users`, {
+        params: { page, size },
+      });
+      return data;
+    },
+    enabled: Boolean(tenantId),
+    placeholderData: (previous) => previous,
+  });
+}
+
 export function useCreateTenantAdmin(tenantId: string) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: TenantAdminCreate) => {
       const { data } = await api.post<UserRead>(`/api/v1/admin/tenants/${tenantId}/admins`, payload);
       return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['tenants', 'users', tenantId] }),
+  });
+}
+
+/** Sube el logo fuera del contexto de `useUploadTenantLogo` (tenant recién creado, id aún no conocido al montar el hook). */
+export async function uploadTenantLogo(tenantId: string, file: File): Promise<TenantRead> {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await api.post<TenantRead>(`/api/v1/admin/tenants/${tenantId}/logo`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
+export function useUploadTenantLogo(tenantId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => uploadTenantLogo(tenantId, file),
+    onSuccess: (data) => {
+      queryClient.setQueryData(detailKey(tenantId), data);
+      void queryClient.invalidateQueries({ queryKey: LIST_KEY });
     },
   });
 }

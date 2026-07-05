@@ -12,6 +12,17 @@ interface PlanFormModalProps {
   plan?: PlanRead;
 }
 
+const MAX_PRICE_DIGITS = 6;
+const MAX_PRICE = 10 ** MAX_PRICE_DIGITS - 1;
+
+function sanitizePrice(raw: string): string {
+  const cleaned = raw.replace(/[eE+-]/g, '');
+  const [intPart = '', ...decimalParts] = cleaned.split('.');
+  const truncatedInt = intPart.slice(0, MAX_PRICE_DIGITS);
+  if (decimalParts.length === 0) return truncatedInt;
+  return `${truncatedInt}.${decimalParts.join('').slice(0, 2)}`;
+}
+
 /** `limits` se edita como JSON crudo: el backend no expone un schema fijo de límites por plan. */
 export function PlanFormModal({ open, onClose, onSubmit, submitting, plan }: PlanFormModalProps) {
   const [name, setName] = useState(plan?.name ?? '');
@@ -48,7 +59,7 @@ export function PlanFormModal({ open, onClose, onSubmit, submitting, plan }: Pla
     onSubmit({
       name: name.trim(),
       description: description.trim() || null,
-      price_monthly: priceMonthly === '' ? null : Number(priceMonthly),
+      price_monthly: priceMonthly === '' ? null : Math.min(Number(priceMonthly), MAX_PRICE),
       limits,
       is_active: isActive,
     });
@@ -61,10 +72,15 @@ export function PlanFormModal({ open, onClose, onSubmit, submitting, plan }: Pla
         <TextAreaField label="Descripción" rows={2} value={description ?? ''} onChange={(event) => setDescription(event.target.value)} />
         <TextField
           label="Precio mensual (MXN)"
-          type="number"
+          type="text"
+          inputMode="decimal"
           min={0}
+          maxLength={MAX_PRICE_DIGITS + 3}
           value={priceMonthly ?? ''}
-          onChange={(event) => setPriceMonthly(event.target.value)}
+          onKeyDown={(event) => {
+            if (['e', 'E', '+', '-'].includes(event.key)) event.preventDefault();
+          }}
+          onChange={(event) => setPriceMonthly(sanitizePrice(event.target.value))}
         />
         <TextAreaField
           label="Límites (JSON)"

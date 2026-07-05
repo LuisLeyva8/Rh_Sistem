@@ -12,7 +12,9 @@ class PlanCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     description: str | None = None
     limits: dict[str, Any] = Field(default_factory=dict)
-    price_monthly: Decimal | None = Field(default=None, ge=0)
+    price_monthly: Decimal | None = Field(
+        default=None, ge=0, le=999999, max_digits=8, decimal_places=2
+    )
     is_active: bool = True
 
 
@@ -20,7 +22,9 @@ class PlanUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = None
     limits: dict[str, Any] | None = None
-    price_monthly: Decimal | None = Field(default=None, ge=0)
+    price_monthly: Decimal | None = Field(
+        default=None, ge=0, le=999999, max_digits=8, decimal_places=2
+    )
     is_active: bool | None = None
 
 

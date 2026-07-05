@@ -31,16 +31,30 @@ class Settings(BaseSettings):
     # el público firma URLs presignadas que abre el navegador del usuario.
     s3_endpoint_url: str = "http://localhost:9000"
     s3_public_endpoint_url: str = "http://localhost:9000"
+    # Región fija: evita que el SDK de minio intente resolverla llamando al
+    # endpoint público (inalcanzable desde el propio contenedor backend).
+    s3_region: str = "us-east-1"
     s3_access_key: str = "minioadmin"
     s3_secret_key: str = "minioadmin"
     s3_documents_bucket: str = "documents"
     s3_proctoring_bucket: str = "proctoring-evidence"
 
-    # IA (Claude API). Sin API key los jobs de IA fallan con error claro;
+    # IA (Gemini API). Sin API key los jobs de IA fallan con error claro;
     # el resto de la plataforma funciona normal.
-    anthropic_api_key: str = ""
-    anthropic_model: str = "claude-opus-4-8"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
     ai_max_tokens: int = 16000
+
+    # SMTP para envío real de correo (candidatos, notificaciones). Sin
+    # SMTP_HOST configurado el envío cae a solo-log (dev): el resto de la
+    # plataforma funciona normal.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str = "no-reply@rh-connect.local"
+    smtp_from_name: str = "RH-Connect"
+    smtp_use_tls: bool = True
 
     # Acceso del candidato por enlace mágico (JWT propio, fuera de Keycloak).
     candidate_jwt_secret: str = "dev-candidate-jwt-secret-change-me"

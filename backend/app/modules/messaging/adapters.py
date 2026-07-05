@@ -1,14 +1,17 @@
 """Puerto de envío de mensajes (email/WhatsApp/SMS), mismo patrón que
 IdentityAdminPort/StoragePort: Protocol como puerto, fake en tests.
 
-En dev el adapter solo registra en el log estructurado (no hay SMTP ni
-proveedor de WhatsApp/SMS aprovisionado); los adapters reales se conectan
-aquí sin tocar el resto del sistema.
+EMAIL se entrega real vía SMTP (`aiosmtplib`). WhatsApp/SMS no tienen
+proveedor contratado todavía: siguen "entregándose" solo al log hasta que se
+conecte uno — el adapter real se conecta aquí sin tocar el resto del sistema.
 """
+from email.message import EmailMessage
 from typing import Protocol
 
+import aiosmtplib
 import structlog
 
+from app.core.config import get_settings
 from app.modules.workflows.blocks import MessageChannel
 
 logger = structlog.get_logger(__name__)
@@ -21,7 +24,7 @@ class MessageSenderPort(Protocol):
 
 
 class LoggingMessageSender:
-    """Adapter de desarrollo: 'entrega' escribiendo al log."""
+    """Adapter de desarrollo/fallback: 'entrega' escribiendo al log."""
 
     async def send(
         self, *, channel: MessageChannel, recipient: str, subject: str | None, body: str
@@ -35,9 +38,51 @@ class LoggingMessageSender:
         )
 
 
-_default_sender = LoggingMessageSender()
+class SmtpMessageSender:
+    """Entrega EMAIL real por SMTP. WhatsApp/SMS delegan al logger: sin
+    proveedor contratado todavía."""
+
+    def __init__(self) -> None:
+        settings = get_settings()
+        self._host = settings.smtp_host
+        self._port = settings.smtp_port
+        self._user = settings.smtp_user
+        self._password = settings.smtp_password
+        self._from_email = settings.smtp_from_email
+        self._from_name = settings.smtp_from_name
+        self._use_tls = settings.smtp_use_tls
+        self._fallback = LoggingMessageSender()
+
+    async def send(
+        self, *, channel: MessageChannel, recipient: str, subject: str | None, body: str
+    ) -> None:
+        if channel != MessageChannel.EMAIL:
+            await self._fallback.send(
+                channel=channel, recipient=recipient, subject=subject, body=body
+            )
+            return
+
+        message = EmailMessage()
+        message["From"] = f"{self._from_name} <{self._from_email}>"
+        message["To"] = recipient
+        message["Subject"] = subject or "RH-Connect"
+        message.set_content(body)
+
+        await aiosmtplib.send(
+            message,
+            hostname=self._host,
+            port=self._port,
+            username=self._user or None,
+            password=self._password or None,
+            start_tls=self._use_tls,
+        )
+        logger.info("message_delivered_smtp", recipient=recipient, subject=subject)
 
 
 def get_message_sender() -> MessageSenderPort:
-    """Factory del adapter; los tests y los adapters reales la reemplazan."""
-    return _default_sender
+    """Dependencia/factory; los tests la sobreescriben con un fake. Sin
+    SMTP_HOST configurado cae a solo-log (dev): el resto de la plataforma
+    funciona normal."""
+    if get_settings().smtp_host:
+        return SmtpMessageSender()
+    return LoggingMessageSender()

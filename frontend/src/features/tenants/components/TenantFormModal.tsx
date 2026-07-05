@@ -11,7 +11,6 @@ import { toOptions } from '../../candidates/types';
 export interface TenantFormValues {
   name: string;
   legal_name: string | null;
-  logo_url: string | null;
   plan_id: string;
   status?: TenantStatus;
   subscription_expires_at: string | null;
@@ -21,7 +20,7 @@ export interface TenantFormValues {
 interface TenantFormModalProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (payload: TenantFormValues) => void;
+  onSubmit: (payload: TenantFormValues, logoFile: File | null) => void;
   submitting: boolean;
   tenant?: TenantRead;
 }
@@ -31,7 +30,7 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
   const { data: plans } = usePlans();
   const [name, setName] = useState(tenant?.name ?? '');
   const [legalName, setLegalName] = useState(tenant?.legal_name ?? '');
-  const [logoUrl, setLogoUrl] = useState(tenant?.logo_url ?? '');
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [planId, setPlanId] = useState(tenant?.plan_id ?? '');
   const [status, setStatus] = useState<TenantStatus>(tenant?.status ?? 'active');
   const [expiresAt, setExpiresAt] = useState(tenant?.subscription_expires_at ? tenant.subscription_expires_at.slice(0, 10) : '');
@@ -41,7 +40,7 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
   const reset = () => {
     setName('');
     setLegalName('');
-    setLogoUrl('');
+    setLogoFile(null);
     setPlanId('');
     setStatus('active');
     setExpiresAt('');
@@ -64,15 +63,17 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
       return;
     }
     setSettingsError('');
-    onSubmit({
-      name: name.trim(),
-      legal_name: legalName.trim() || null,
-      logo_url: logoUrl.trim() || null,
-      plan_id: planId,
-      status: tenant ? status : undefined,
-      subscription_expires_at: expiresAt ? `${expiresAt}T00:00:00` : null,
-      settings,
-    });
+    onSubmit(
+      {
+        name: name.trim(),
+        legal_name: legalName.trim() || null,
+        plan_id: planId,
+        status: tenant ? status : undefined,
+        subscription_expires_at: expiresAt ? `${expiresAt}T00:00:00` : null,
+        settings,
+      },
+      logoFile,
+    );
   };
 
   return (
@@ -80,7 +81,18 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
       <div className="space-y-4">
         <TextField label="Nombre" required value={name} onChange={(event) => setName(event.target.value)} />
         <TextField label="Razón social" value={legalName ?? ''} onChange={(event) => setLegalName(event.target.value)} />
-        <TextField label="URL del logo" value={logoUrl ?? ''} onChange={(event) => setLogoUrl(event.target.value)} />
+        <div>
+          <label className="mb-1 block text-sm font-medium text-slate-700">Logo</label>
+          {tenant?.logo_url && !logoFile && (
+            <img src={tenant.logo_url} alt="Logo actual" className="mb-2 h-12 w-12 rounded object-contain" />
+          )}
+          <input
+            type="file"
+            accept="image/png,image/jpeg"
+            onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
+            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
+          />
+        </div>
         <SelectField
           label="Plan"
           required

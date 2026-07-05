@@ -46,6 +46,21 @@ export async function getDocumentDownloadUrl(documentId: string): Promise<string
   return data.url;
 }
 
+/** Sube un documento fuera del contexto de `useUploadCandidateDocument` (candidateId aún no conocido, p. ej. en el alta). */
+export async function uploadCandidateDocument(
+  candidateId: string,
+  file: File,
+  docType: DocumentType,
+): Promise<DocumentRead> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('doc_type', docType);
+  const { data } = await api.post<DocumentRead>(`/api/v1/candidates/${candidateId}/documents`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
 export function useTriggerAiAnalysis(candidateId: string) {
   const queryClient = useQueryClient();
   return useMutation({

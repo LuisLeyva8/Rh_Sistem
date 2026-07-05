@@ -7,19 +7,28 @@ import { Button } from '../../../shared/components/Button';
 import { TextAreaField, TextField } from '../../../shared/components/FormField';
 import { toQuestions } from '../types';
 
-const questionSchema = z.object({
-  text: z.string().trim().min(1, 'La pregunta es obligatoria'),
-  category: z.string(),
-  options: z.array(z.object({ value: z.string().trim().min(1, 'Opción vacía') })).min(2, 'Agrega al menos 2 opciones'),
+const optionSchema = z.object({
+  label: z.string().trim().min(1, 'Opción vacía'),
+  score: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/, 'Score inválido (0-100)'),
 });
 
-const schema = z.object({
-  name: z.string().trim().min(1, 'El nombre es obligatorio'),
-  description: z.string(),
-  instructions: z.string(),
-  time_limit_minutes: z.string().regex(/^\d*$/, 'Solo números'),
-  questions: z.array(questionSchema).min(1, 'Agrega al menos una pregunta'),
+const questionSchema = z.object({
+  text: z.string().trim().min(1, 'La pregunta es obligatoria'),
+  options: z.array(optionSchema).min(2, 'Agrega al menos 2 opciones').max(10, 'Máximo 10 opciones'),
 });
+
+const schema = z
+  .object({
+    name: z.string().trim().min(1, 'El nombre es obligatorio'),
+    description: z.string(),
+    instructions: z.string(),
+    time_limit_minutes: z.string().regex(/^\d*$/, 'Solo números'),
+    questions: z.array(questionSchema).min(1, 'Agrega al menos una pregunta').max(200, 'Máximo 200 preguntas'),
+  })
+  .refine((values) => values.questions.some((q) => q.options.some((o) => Number(o.score) > 0)), {
+    message: 'Al menos una opción debe tener un puntaje mayor a 0',
+    path: ['questions'],
+  });
 
 export type TestFormValues = z.infer<typeof schema>;
 
@@ -29,10 +38,14 @@ function toPayload(values: TestFormValues): TestCreate {
     description: values.description.trim() || null,
     instructions: values.instructions.trim() || null,
     time_limit_minutes: values.time_limit_minutes ? Number(values.time_limit_minutes) : null,
-    questions: values.questions.map((q) => ({
+    questions: values.questions.map((q, qIndex) => ({
+      id: qIndex + 1,
       text: q.text,
-      category: q.category.trim() || undefined,
-      options: q.options.map((o) => o.value),
+      options: q.options.map((o, oIndex) => ({
+        value: `opt_${qIndex + 1}_${oIndex + 1}`,
+        label: o.label,
+        score: Number(o.score),
+      })),
     })),
   };
 }
@@ -45,8 +58,19 @@ function toFormValues(test?: TestDetailRead): TestFormValues {
     instructions: test?.instructions ?? '',
     time_limit_minutes: test?.time_limit_minutes != null ? String(test.time_limit_minutes) : '',
     questions: questions.length
-      ? questions.map((q) => ({ text: q.text, category: q.category ?? '', options: q.options.map((value) => ({ value })) }))
-      : [{ text: '', category: '', options: [{ value: '' }, { value: '' }] }],
+      ? questions.map((q) => ({
+          text: q.text,
+          options: q.options.map((o) => ({ label: o.label, score: String(o.score) })),
+        }))
+      : [
+          {
+            text: '',
+            options: [
+              { label: '', score: '0' },
+              { label: '', score: '0' },
+            ],
+          },
+        ],
   };
 }
 
@@ -61,12 +85,20 @@ function QuestionOptions({ questionIndex, control, register, errors }: {
   return (
     <div className="space-y-2">
       {fields.map((field, optionIndex) => (
-        <div key={field.id} className="flex items-center gap-2">
+        <div key={field.id} className="flex items-start gap-2">
           <div className="flex-1">
             <TextField
               label={`Opción ${optionIndex + 1}`}
-              error={errors.questions?.[questionIndex]?.options?.[optionIndex]?.value?.message}
-              {...register(`questions.${questionIndex}.options.${optionIndex}.value`)}
+              error={errors.questions?.[questionIndex]?.options?.[optionIndex]?.label?.message}
+              {...register(`questions.${questionIndex}.options.${optionIndex}.label`)}
+            />
+          </div>
+          <div className="w-24">
+            <TextField
+              label="Puntaje"
+              inputMode="decimal"
+              error={errors.questions?.[questionIndex]?.options?.[optionIndex]?.score?.message}
+              {...register(`questions.${questionIndex}.options.${optionIndex}.score`)}
             />
           </div>
           <Button
@@ -81,7 +113,7 @@ function QuestionOptions({ questionIndex, control, register, errors }: {
           </Button>
         </div>
       ))}
-      <Button type="button" variant="secondary" size="sm" onClick={() => append({ value: '' })}>
+      <Button type="button" variant="secondary" size="sm" onClick={() => append({ label: '', score: '0' })}>
         <Plus className="h-4 w-4" aria-hidden />
         Agregar opción
       </Button>
@@ -137,7 +169,15 @@ export function TestForm({ test, onSubmit, submitting, onCancel }: TestFormProps
             type="button"
             variant="secondary"
             size="sm"
-            onClick={() => append({ text: '', category: '', options: [{ value: '' }, { value: '' }] })}
+            onClick={() =>
+            append({
+              text: '',
+              options: [
+                { label: '', score: '0' },
+                { label: '', score: '0' },
+              ],
+            })
+          }
           >
             <Plus className="h-4 w-4" aria-hidden />
             Agregar pregunta
@@ -154,12 +194,6 @@ export function TestForm({ test, onSubmit, submitting, onCancel }: TestFormProps
                   rows={2}
                   error={errors.questions?.[index]?.text?.message}
                   {...register(`questions.${index}.text`)}
-                />
-                <TextField
-                  label="Categoría / dimensión (opcional)"
-                  placeholder="Ej. Liderazgo"
-                  error={errors.questions?.[index]?.category?.message}
-                  {...register(`questions.${index}.category`)}
                 />
               </div>
               <Button

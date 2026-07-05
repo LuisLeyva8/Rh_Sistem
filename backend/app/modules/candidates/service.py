@@ -50,7 +50,7 @@ class CandidateService:
         self._rules_engine = rules_engine
 
     async def register(self, tenant_id: UUID, actor: AppUser, data: CandidateCreate) -> Candidate:
-        """Alta del candidato en una vacante abierta + primer registro de historial."""
+        """Alta del candidato en una vacante `open` + primer registro de historial."""
         vacancy = await self._vacancies.get(tenant_id, data.vacancy_id)
         if vacancy is None:
             raise VacancyNotFoundError()

@@ -1,12 +1,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 
 from app.core.keycloak_admin import KeycloakAdminClient, get_keycloak_admin
 from app.core.pagination import Page, PageParams
 from app.core.security.dependencies import require_role
 from app.core.security.keycloak import Role
+from app.core.storage import StoragePort, get_storage
 from app.db.session import PlatformSession
 from app.modules.tenants.repository import PlanRepository, TenantRepository
 from app.modules.tenants.schemas import (
@@ -31,8 +32,11 @@ router = APIRouter(
 PageQuery = Annotated[PageParams, Query()]
 
 
-def _tenant_service(session: PlatformSession) -> TenantService:
-    return TenantService(TenantRepository(session), PlanRepository(session))
+def _tenant_service(
+    session: PlatformSession,
+    storage: Annotated[StoragePort, Depends(get_storage)],
+) -> TenantService:
+    return TenantService(TenantRepository(session), PlanRepository(session), storage)
 
 
 def _user_service(
@@ -101,7 +105,35 @@ async def update_tenant(
     return TenantRead.model_validate(await service.update_tenant(tenant_id, data))
 
 
+@router.post("/tenants/{tenant_id}/logo", response_model=TenantRead)
+async def upload_tenant_logo(
+    service: TenantServiceDep,
+    tenant_id: UUID,
+    file: Annotated[UploadFile, File()],
+) -> TenantRead:
+    """Sube el logo de la empresa (PNG/JPEG, máx 5 MB) a MinIO."""
+    data = await file.read()
+    tenant = await service.upload_logo(
+        tenant_id, content_type=file.content_type or "application/octet-stream", data=data
+    )
+    return TenantRead.model_validate(tenant)
+
+
 # --- Administradores de tenant ---
+
+
+@router.get("/tenants/{tenant_id}/users", response_model=Page[UserRead])
+async def list_tenant_users(
+    service: UserServiceDep, tenant_id: UUID, params: PageQuery
+) -> Page[UserRead]:
+    """Personal (administradores, RH, entrevistadores) dado de alta en la empresa."""
+    items, total = await service.list_users(tenant_id, params)
+    return Page(
+        items=[UserRead.model_validate(u) for u in items],
+        total=total,
+        page=params.page,
+        size=params.size,
+    )
 
 
 @router.post("/tenants/{tenant_id}/admins", response_model=UserRead, status_code=201)

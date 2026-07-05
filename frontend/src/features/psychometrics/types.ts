@@ -1,19 +1,36 @@
 /**
- * El backend guarda `questions` como `Dict[str, Any][]` sin schema fijo (no hay
- * contrato expuesto en el Swagger). Definimos aquí una forma mínima propia —
- * enunciado + categoría opcional + opciones — que el constructor de preguntas
- * usa consistentemente; el backend la acepta tal cual por ser JSON libre.
+ * El backend valida `questions` con un schema estricto (`extra="forbid"`):
+ * cada pregunta requiere `id`, `text` y `options` con `{ value, label, score }`.
+ * Ver `backend/app/modules/psychometrics/scoring.py::TestQuestion`.
  */
+export interface PsychometricOption {
+  value: string;
+  label: string;
+  score: number;
+}
+
 export interface PsychometricQuestion {
+  id: number;
   text: string;
-  category?: string;
-  options: string[];
+  options: PsychometricOption[];
 }
 
 export function toQuestions(raw: Record<string, unknown>[]): PsychometricQuestion[] {
-  return raw.map((item) => ({
+  return raw.map((item, index) => ({
+    id: typeof item.id === 'number' ? item.id : index + 1,
     text: typeof item.text === 'string' ? item.text : '',
-    category: typeof item.category === 'string' ? item.category : '',
-    options: Array.isArray(item.options) ? item.options.filter((o): o is string => typeof o === 'string') : [],
+    options: Array.isArray(item.options)
+      ? item.options.map((option, optionIndex) => {
+          if (typeof option === 'string') {
+            return { value: `opt_${index + 1}_${optionIndex + 1}`, label: option, score: 0 };
+          }
+          const o = option as Record<string, unknown>;
+          return {
+            value: typeof o.value === 'string' ? o.value : `opt_${index + 1}_${optionIndex + 1}`,
+            label: typeof o.label === 'string' ? o.label : '',
+            score: typeof o.score === 'number' ? o.score : 0,
+          };
+        })
+      : [],
   }));
 }

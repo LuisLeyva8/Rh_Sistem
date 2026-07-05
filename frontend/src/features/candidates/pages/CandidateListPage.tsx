@@ -15,6 +15,7 @@ import { formatDate } from '../../../shared/utils/labels';
 import { useVacancies } from '../../vacancies/hooks/useVacancies';
 import { CandidateCreateModal } from '../components/CandidateCreateModal';
 import { CandidateStateBadge } from '../components/CandidateStateBadge';
+import { uploadCandidateDocument } from '../hooks/useCandidateDocuments';
 import { useCandidates, useCreateCandidate } from '../hooks/useCandidates';
 import { toOptions } from '../types';
 
@@ -148,9 +149,16 @@ export function CandidateListPage() {
         onClose={() => setCreateOpen(false)}
         submitting={createCandidate.isPending}
         defaultVacancyId={vacancyId || undefined}
-        onSubmit={(payload) =>
+        onSubmit={(payload, cvFile) =>
           createCandidate.mutate(payload, {
-            onSuccess: (candidate) => {
+            onSuccess: async (candidate) => {
+              if (cvFile) {
+                try {
+                  await uploadCandidateDocument(candidate.id, cvFile, 'cv');
+                } catch (error) {
+                  toast('error', apiErrorMessage(error, 'Candidato creado, pero no se pudo subir el CV'));
+                }
+              }
               toast('success', 'Candidato registrado');
               setCreateOpen(false);
               navigate(`/candidates/${candidate.id}`);

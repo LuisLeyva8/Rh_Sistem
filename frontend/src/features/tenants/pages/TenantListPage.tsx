@@ -14,7 +14,7 @@ import { useToast } from '../../../shared/components/Toast';
 import { formatDate, TENANT_STATUS_LABELS } from '../../../shared/utils/labels';
 import { usePlans } from '../../plans/hooks/usePlans';
 import { TenantFormModal } from '../components/TenantFormModal';
-import { useCreateTenant, useTenants } from '../hooks/useTenants';
+import { uploadTenantLogo, useCreateTenant, useTenants } from '../hooks/useTenants';
 
 const PAGE_SIZE = 20;
 
@@ -82,18 +82,25 @@ export function TenantListPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         submitting={createTenant.isPending}
-        onSubmit={(values) =>
+        onSubmit={(values, logoFile) =>
           createTenant.mutate(
             {
               name: values.name,
               legal_name: values.legal_name,
-              logo_url: values.logo_url,
+              logo_url: null,
               plan_id: values.plan_id,
               subscription_expires_at: values.subscription_expires_at,
               settings: values.settings,
             },
             {
-              onSuccess: (tenant) => {
+              onSuccess: async (tenant) => {
+                if (logoFile) {
+                  try {
+                    await uploadTenantLogo(tenant.id, logoFile);
+                  } catch (error) {
+                    toast('error', apiErrorMessage(error, 'Empresa creada, pero no se pudo subir el logo'));
+                  }
+                }
                 toast('success', 'Empresa creada');
                 setModalOpen(false);
                 navigate(`/admin/tenants/${tenant.id}`);

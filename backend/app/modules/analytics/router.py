@@ -27,9 +27,6 @@ router = APIRouter(
     dependencies=[Depends(require_role(Role.TENANT_ADMIN, Role.RH))],
 )
 
-admin_only = Depends(require_role(Role.TENANT_ADMIN))
-
-
 def _analytics(session: TenantScopedSession) -> AnalyticsRepository:
     return AnalyticsRepository(session)
 
@@ -73,7 +70,9 @@ async def get_ranking_weights(
 
 
 @router.put(
-    "/analytics/ranking-weights", response_model=RankingWeights, dependencies=[admin_only]
+    "/analytics/ranking-weights",
+    response_model=RankingWeights,
+    dependencies=[Depends(require_role(Role.TENANT_ADMIN))],
 )
 async def update_ranking_weights(
     ranking: RankingDep, tenant_id: CurrentTenantId, data: RankingWeights

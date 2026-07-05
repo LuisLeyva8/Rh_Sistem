@@ -6,7 +6,7 @@ export const userRoutes: RouteObject[] = [
   {
     path: 'users',
     element: (
-      <RequireRole roles={['super_admin', 'tenant_admin']}>
+      <RequireRole roles={['tenant_admin']}>
         <UserListPage />
       </RequireRole>
     ),

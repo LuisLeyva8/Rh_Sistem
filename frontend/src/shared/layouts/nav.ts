@@ -35,7 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Planes', path: '/admin/plans', icon: CreditCard, roles: ['super_admin'] },
   { label: 'Biblioteca Global', path: '/admin/psychometrics', icon: Library, roles: ['super_admin'] },
   { label: 'Uso de IA', path: '/admin/ai-usage', icon: Sparkles, roles: ['super_admin'] },
-  { label: 'Usuarios', path: '/users', icon: Users, roles: ['super_admin', 'tenant_admin'] },
+  { label: 'Usuarios', path: '/users', icon: Users, roles: ['tenant_admin'] },
   { label: 'Vacantes', path: '/vacancies', icon: ClipboardList, roles: ['tenant_admin', 'rh'] },
   { label: 'Candidatos', path: '/candidates', icon: UserRound, roles: ['tenant_admin', 'rh'] },
   { label: 'Workflows', path: '/workflows', icon: Workflow, roles: ['tenant_admin'] },

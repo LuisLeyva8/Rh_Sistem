@@ -19,7 +19,9 @@ class StoragePort(Protocol):
 
     async def get_object(self, key: str) -> bytes: ...
 
-    async def presigned_get_url(self, key: str, *, filename: str) -> str: ...
+    async def presigned_get_url(
+        self, key: str, *, filename: str, expires_minutes: int = 15
+    ) -> str: ...
 
     async def remove_object(self, key: str) -> None: ...
 
@@ -31,6 +33,7 @@ def _client(endpoint_url: str, settings: Settings) -> Minio:
         access_key=settings.s3_access_key,
         secret_key=settings.s3_secret_key,
         secure=parsed.scheme == "https",
+        region=settings.s3_region,
     )
 
 
@@ -62,12 +65,14 @@ class MinioStorage:
 
         return await anyio.to_thread.run_sync(_read)
 
-    async def presigned_get_url(self, key: str, *, filename: str) -> str:
+    async def presigned_get_url(
+        self, key: str, *, filename: str, expires_minutes: int = 15
+    ) -> str:
         return await anyio.to_thread.run_sync(
             lambda: self._public.presigned_get_object(
                 self._bucket,
                 key,
-                expires=timedelta(minutes=15),
+                expires=timedelta(minutes=expires_minutes),
                 response_headers={
                     "response-content-disposition": f'attachment; filename="{filename}"'
                 },

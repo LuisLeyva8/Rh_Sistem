@@ -19,7 +19,8 @@ dependencies = [
     "structlog>=24.4",
     "minio>=7.2",
     "python-multipart>=0.0.18",
-    "anthropic>=0.90",
+    "google-genai>=1.20",
+    "aiosmtplib>=3.0",
 ]
 
 [project.optional-dependencies]

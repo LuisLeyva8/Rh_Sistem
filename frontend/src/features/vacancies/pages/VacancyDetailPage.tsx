@@ -1,7 +1,8 @@
-import { ArrowLeft, Pencil, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiErrorMessage } from '../../../api/client';
+import { useCurrentUser } from '../../../auth/AuthContext';
 import { Badge } from '../../../shared/components/Badge';
 import { Button } from '../../../shared/components/Button';
 import { EmptyState } from '../../../shared/components/EmptyState';
@@ -32,6 +33,17 @@ export function VacancyDetailPage() {
 
   const { data: vacancy, isLoading, isError } = useVacancy(vacancyId);
   const updateVacancy = useUpdateVacancy(vacancyId);
+  const { role } = useCurrentUser();
+
+  const publishVacancy = () => {
+    updateVacancy.mutate(
+      { status: 'open' },
+      {
+        onSuccess: () => toast('success', 'Vacante publicada'),
+        onError: (error) => toast('error', apiErrorMessage(error, 'No se pudo publicar la vacante')),
+      },
+    );
+  };
 
   const closeVacancy = () => {
     updateVacancy.mutate(
@@ -70,6 +82,7 @@ export function VacancyDetailPage() {
   }
 
   const canClose = vacancy.status === 'open' || vacancy.status === 'paused';
+  const canPublish = role === 'tenant_admin' && (vacancy.status === 'draft' || vacancy.status === 'paused');
 
   return (
     <div>
@@ -90,6 +103,12 @@ export function VacancyDetailPage() {
               <Pencil className="h-4 w-4" aria-hidden />
               Editar
             </Button>
+            {canPublish && (
+              <Button loading={updateVacancy.isPending} onClick={publishVacancy}>
+                <CheckCircle2 className="h-4 w-4" aria-hidden />
+                Publicar vacante
+              </Button>
+            )}
             {canClose && (
               <Button variant="danger" onClick={() => setConfirmClose(true)}>
                 <XCircle className="h-4 w-4" aria-hidden />
