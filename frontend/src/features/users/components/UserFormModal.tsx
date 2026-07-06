@@ -5,6 +5,10 @@ import { Button } from '../../../shared/components/Button';
 import { SelectField, TextField } from '../../../shared/components/FormField';
 import { Modal } from '../../../shared/components/Modal';
 import { PhoneField } from '../../../shared/components/PhoneField';
+import { emailError, isValidEmail, maxLengthError } from '../../../shared/utils/validation';
+
+const MAX_FULL_NAME = 200;
+const MAX_PASSWORD = 128;
 
 const ROLE_OPTIONS = [
   { value: 'rh', label: ROLE_LABELS.rh },
@@ -43,13 +47,33 @@ export function UserFormModal({ open, onClose, onSubmit, submitting }: UserFormM
     onClose();
   };
 
-  const canSubmit = email.trim() && fullName.trim() && temporaryPassword.length >= 8;
+  const canSubmit =
+    email.trim() &&
+    isValidEmail(email) &&
+    fullName.trim() &&
+    fullName.length <= MAX_FULL_NAME &&
+    temporaryPassword.length >= 8 &&
+    temporaryPassword.length <= MAX_PASSWORD;
 
   return (
     <Modal open={open} onClose={close} title="Nuevo usuario">
       <div className="space-y-4">
-        <TextField label="Correo" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-        <TextField label="Nombre completo" required value={fullName} onChange={(event) => setFullName(event.target.value)} />
+        <TextField
+          label="Correo"
+          type="email"
+          required
+          value={email}
+          error={emailError(email)}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <TextField
+          label="Nombre completo"
+          required
+          maxLength={MAX_FULL_NAME}
+          value={fullName}
+          error={maxLengthError(fullName, MAX_FULL_NAME, 'Nombre')}
+          onChange={(event) => setFullName(event.target.value)}
+        />
         <PhoneField value={phone} onChange={setPhone} />
         <SelectField
           label="Rol"
@@ -72,6 +96,7 @@ export function UserFormModal({ open, onClose, onSubmit, submitting }: UserFormM
           label="Contraseña temporal"
           type="text"
           required
+          maxLength={MAX_PASSWORD}
           placeholder="Mínimo 8 caracteres"
           value={temporaryPassword}
           onChange={(event) => setTemporaryPassword(event.target.value)}

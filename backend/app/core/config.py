@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://rhconnect:rhconnect@localhost:5433/rhconnect"
     # URL con rol dueño del esquema; solo la usan las migraciones Alembic.
     database_admin_url: str | None = None
+    # Pool explícito (default SQLAlchemy es 5+10=15, insuficiente con >100
+    # usuarios concurrentes). backend y worker corren procesos separados,
+    # cada uno abre su propio pool — sumar ambos contra max_connections
+    # de postgres al ajustar.
+    db_pool_size: int = 10
+    db_max_overflow: int = 10
+    db_pool_recycle_seconds: int = 1800
     redis_url: str = "redis://localhost:6379/0"
 
     # URL interna (red docker) para llamadas backend → keycloak (JWKS).

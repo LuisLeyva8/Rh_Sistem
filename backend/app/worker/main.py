@@ -4,6 +4,7 @@ import structlog
 from arq import cron
 from arq.connections import RedisSettings
 
+import app.db.all_models  # noqa: F401  (registra todos los mappers antes de correr jobs)
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.session import dispose_engine

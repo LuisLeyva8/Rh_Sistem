@@ -8,21 +8,27 @@ import { TextAreaField, TextField } from '../../../shared/components/FormField';
 import { toQuestions } from '../types';
 
 const optionSchema = z.object({
-  label: z.string().trim().min(1, 'Opción vacía'),
-  score: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/, 'Score inválido (0-100)'),
+  label: z.string().trim().min(1, 'Opción vacía').max(500, 'Máximo 500 caracteres'),
+  score: z
+    .string()
+    .regex(/^\d{1,3}(\.\d{1,2})?$/, 'Score inválido (0-100)')
+    .refine((v) => Number(v) <= 100, 'Score inválido (0-100)'),
 });
 
 const questionSchema = z.object({
-  text: z.string().trim().min(1, 'La pregunta es obligatoria'),
+  text: z.string().trim().min(1, 'La pregunta es obligatoria').max(2000, 'Máximo 2000 caracteres'),
   options: z.array(optionSchema).min(2, 'Agrega al menos 2 opciones').max(10, 'Máximo 10 opciones'),
 });
 
 const schema = z
   .object({
-    name: z.string().trim().min(1, 'El nombre es obligatorio'),
-    description: z.string(),
-    instructions: z.string(),
-    time_limit_minutes: z.string().regex(/^\d*$/, 'Solo números'),
+    name: z.string().trim().min(1, 'El nombre es obligatorio').max(200, 'Máximo 200 caracteres'),
+    description: z.string().max(2000, 'Máximo 2000 caracteres'),
+    instructions: z.string().max(5000, 'Máximo 5000 caracteres'),
+    time_limit_minutes: z
+      .string()
+      .regex(/^\d*$/, 'Solo números')
+      .refine((v) => v === '' || (Number(v) >= 5 && Number(v) <= 480), 'Debe estar entre 5 y 480 minutos'),
     questions: z.array(questionSchema).min(1, 'Agrega al menos una pregunta').max(200, 'Máximo 200 preguntas'),
   })
   .refine((values) => values.questions.some((q) => q.options.some((o) => Number(o.score) > 0)), {
@@ -89,6 +95,7 @@ function QuestionOptions({ questionIndex, control, register, errors }: {
           <div className="flex-1">
             <TextField
               label={`Opción ${optionIndex + 1}`}
+              maxLength={500}
               error={errors.questions?.[questionIndex]?.options?.[optionIndex]?.label?.message}
               {...register(`questions.${questionIndex}.options.${optionIndex}.label`)}
             />
@@ -150,18 +157,32 @@ export function TestForm({ test, onSubmit, submitting, onCancel }: TestFormProps
       className="space-y-5 rounded-lg border border-slate-200 bg-white p-6"
       noValidate
     >
-      <TextField label="Nombre de la prueba" required error={errors.name?.message} {...register('name')} />
-      <TextAreaField label="Descripción" rows={2} error={errors.description?.message} {...register('description')} />
+      <TextField
+        label="Nombre de la prueba"
+        required
+        maxLength={200}
+        error={errors.name?.message}
+        {...register('name')}
+      />
+      <TextAreaField
+        label="Descripción"
+        rows={2}
+        maxLength={2000}
+        error={errors.description?.message}
+        {...register('description')}
+      />
       <TextAreaField
         label="Instrucciones para el candidato"
         rows={2}
+        maxLength={5000}
         error={errors.instructions?.message}
         {...register('instructions')}
       />
       <TextField
         label="Límite de tiempo (minutos)"
         type="number"
-        min={0}
+        min={5}
+        max={480}
         step={1}
         inputMode="numeric"
         placeholder="Sin límite"
@@ -199,6 +220,7 @@ export function TestForm({ test, onSubmit, submitting, onCancel }: TestFormProps
                 <TextAreaField
                   label={`Pregunta ${index + 1}`}
                   rows={2}
+                  maxLength={2000}
                   error={errors.questions?.[index]?.text?.message}
                   {...register(`questions.${index}.text`)}
                 />

@@ -6,8 +6,11 @@ import { KeyValueEditor } from '../../../shared/components/KeyValueEditor';
 import { Modal } from '../../../shared/components/Modal';
 import { TENANT_STATUS_LABELS } from '../../../shared/utils/labels';
 import { objectFromRows, rowsFromObject, type KeyValueRow } from '../../../shared/utils/keyValueJson';
+import { maxLengthError } from '../../../shared/utils/validation';
 import { usePlans } from '../../plans/hooks/usePlans';
 import { toOptions } from '../../candidates/types';
+
+const MAX_NAME = 200;
 
 /** Campos comunes a alta/edición; el padre arma `TenantCreate`/`TenantUpdate` según el caso. */
 export interface TenantFormValues {
@@ -68,7 +71,7 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
   };
 
   const save = () => {
-    if (!name.trim() || !planId) return;
+    if (!name.trim() || name.length > MAX_NAME || !planId) return;
     const { value: settings, error } = objectFromRows(settingsRows);
     if (error) {
       setSettingsError(error);
@@ -91,7 +94,14 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
   return (
     <Modal open={open} onClose={close} title={tenant ? 'Editar empresa' : 'Nueva empresa'}>
       <div className="space-y-4">
-        <TextField label="Nombre" required value={name} onChange={(event) => setName(event.target.value)} />
+        <TextField
+          label="Nombre"
+          required
+          maxLength={MAX_NAME}
+          value={name}
+          error={maxLengthError(name, MAX_NAME, 'Nombre')}
+          onChange={(event) => setName(event.target.value)}
+        />
         <TextField label="Razón social" value={legalName ?? ''} onChange={(event) => setLegalName(event.target.value)} />
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">Logo</label>
@@ -132,7 +142,12 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
           <Button type="button" variant="secondary" onClick={close}>
             Cancelar
           </Button>
-          <Button type="button" disabled={!name.trim() || !planId} loading={submitting} onClick={save}>
+          <Button
+            type="button"
+            disabled={!name.trim() || name.length > MAX_NAME || !planId}
+            loading={submitting}
+            onClick={save}
+          >
             Guardar
           </Button>
         </div>

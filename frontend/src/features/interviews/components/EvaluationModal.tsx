@@ -4,6 +4,7 @@ import type { EvaluationCreate, Recommendation } from '../../../api/types';
 import { Button } from '../../../shared/components/Button';
 import { SelectField, TextAreaField, TextField } from '../../../shared/components/FormField';
 import { Modal } from '../../../shared/components/Modal';
+import { maxLengthError } from '../../../shared/utils/validation';
 
 const RECOMMENDATION_LABELS: Record<Recommendation, string> = {
   strong_yes: 'Definitivamente sí',
@@ -13,9 +14,23 @@ const RECOMMENDATION_LABELS: Record<Recommendation, string> = {
   strong_no: 'Definitivamente no',
 };
 
+const MIN_SCORE = 1;
+const MAX_SCORE = 5;
+const MAX_CATEGORY = 100;
+const MAX_ROWS = 20;
+const MAX_TEXT = 5000;
+
 interface ScoreRow {
   category: string;
   score: string;
+}
+
+function scoreError(raw: string): string | undefined {
+  if (!raw.trim()) return 'Obligatorio';
+  const n = Number(raw);
+  if (!Number.isInteger(n)) return `Debe ser un entero (${MIN_SCORE}-${MAX_SCORE})`;
+  if (n < MIN_SCORE || n > MAX_SCORE) return `Debe estar entre ${MIN_SCORE} y ${MAX_SCORE}`;
+  return undefined;
 }
 
 interface EvaluationModalProps {
@@ -48,14 +63,36 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
   const setRow = (index: number, patch: Partial<ScoreRow>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
-  const canSubmit = Boolean(recommendation) && rows.some((row) => row.category.trim() && row.score.trim());
+  const trimmedCategories = rows.map((row) => row.category.trim());
+  const duplicateCategories = new Set(
+    trimmedCategories.filter((name, index) => name && trimmedCategories.indexOf(name) !== index),
+  );
+
+  const rowErrors = rows.map((row, index) => ({
+    category:
+      !row.category.trim()
+        ? undefined
+        : maxLengthError(row.category, MAX_CATEGORY, 'Criterio') ??
+          (duplicateCategories.has(trimmedCategories[index]!) ? 'Criterio repetido' : undefined),
+    score: scoreError(row.score),
+  }));
+
+  const allRowsFilled = rows.every((row) => row.category.trim() && row.score.trim());
+  const noRowErrors = rowErrors.every((e) => !e.category && !e.score);
+  const canSubmit =
+    Boolean(recommendation) &&
+    allRowsFilled &&
+    noRowErrors &&
+    duplicateCategories.size === 0 &&
+    strengths.length <= MAX_TEXT &&
+    weaknesses.length <= MAX_TEXT &&
+    comments.length <= MAX_TEXT;
 
   const submit = () => {
-    if (!recommendation) return;
+    if (!canSubmit || !recommendation) return;
     const scores: Record<string, number> = {};
     rows.forEach((row) => {
-      const value = Number(row.score);
-      if (row.category.trim() && !Number.isNaN(value)) scores[row.category.trim()] = value;
+      scores[row.category.trim()] = Number(row.score);
     });
     onSubmit({
       scores,
@@ -78,19 +115,22 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
                 <TextField
                   label="Criterio"
                   placeholder="Ej. Comunicación"
+                  maxLength={MAX_CATEGORY}
                   value={row.category}
+                  error={rowErrors[index]!.category}
                   onChange={(event) => setRow(index, { category: event.target.value })}
                 />
               </div>
               <div className="w-28">
                 <TextField
-                  label="Puntaje (0-10)"
+                  label={`Puntaje (${MIN_SCORE}-${MAX_SCORE})`}
                   type="number"
-                  step="0.01"
-                  min={0}
-                  max={10}
-                  inputMode="decimal"
+                  step={1}
+                  min={MIN_SCORE}
+                  max={MAX_SCORE}
+                  inputMode="numeric"
                   value={row.score}
+                  error={rowErrors[index]!.score}
                   onChange={(event) => setRow(index, { score: event.target.value })}
                 />
               </div>
@@ -109,11 +149,15 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
             type="button"
             variant="secondary"
             size="sm"
+            disabled={rows.length >= MAX_ROWS}
             onClick={() => setRows((current) => [...current, { category: '', score: '' }])}
           >
             <Plus className="h-4 w-4" aria-hidden />
             Agregar criterio
           </Button>
+          {rows.length >= MAX_ROWS && (
+            <p className="text-xs text-slate-500">Máximo {MAX_ROWS} criterios por evaluación.</p>
+          )}
         </div>
 
         <SelectField
@@ -124,14 +168,30 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
           value={recommendation}
           onChange={(event) => setRecommendation(event.target.value as Recommendation)}
         />
-        <TextAreaField label="Fortalezas" rows={2} value={strengths} onChange={(event) => setStrengths(event.target.value)} />
+        <TextAreaField
+          label="Fortalezas"
+          rows={2}
+          maxLength={MAX_TEXT}
+          value={strengths}
+          error={maxLengthError(strengths, MAX_TEXT, 'Fortalezas')}
+          onChange={(event) => setStrengths(event.target.value)}
+        />
         <TextAreaField
           label="Áreas de oportunidad"
           rows={2}
+          maxLength={MAX_TEXT}
           value={weaknesses}
+          error={maxLengthError(weaknesses, MAX_TEXT, 'Áreas de oportunidad')}
           onChange={(event) => setWeaknesses(event.target.value)}
         />
-        <TextAreaField label="Comentarios" rows={2} value={comments} onChange={(event) => setComments(event.target.value)} />
+        <TextAreaField
+          label="Comentarios"
+          rows={2}
+          maxLength={MAX_TEXT}
+          value={comments}
+          error={maxLengthError(comments, MAX_TEXT, 'Comentarios')}
+          onChange={(event) => setComments(event.target.value)}
+        />
 
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <Button type="button" variant="secondary" onClick={close}>

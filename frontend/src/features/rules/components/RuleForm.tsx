@@ -11,6 +11,7 @@ import type {
 import { Button } from '../../../shared/components/Button';
 import { SelectField, TextAreaField, TextField } from '../../../shared/components/FormField';
 import { CANDIDATE_STATE_LABELS } from '../../../shared/utils/labels';
+import { maxLengthError } from '../../../shared/utils/validation';
 import { MESSAGE_CHANNEL_LABELS, toOptions as toCandidateOptions } from '../../candidates/types';
 import {
   ACTION_TYPE_LABELS,
@@ -22,6 +23,10 @@ import {
   toOptions,
   type ActionType,
 } from '../types';
+
+const MAX_NAME = 200;
+const MAX_DESCRIPTION = 2000;
+const MAX_TEMPLATE_CODE = 100;
 
 interface LeafRow {
   field: ConditionField;
@@ -86,9 +91,12 @@ export function RuleForm({ rule, onSubmit, submitting, onCancel }: RuleFormProps
 
   const canSubmit =
     name.trim() &&
+    name.length <= MAX_NAME &&
+    description.length <= MAX_DESCRIPTION &&
     leaves.every((row) => row.value.trim()) &&
     (action.type !== 'transition_state' || action.toState) &&
-    (action.type !== 'send_message' || action.templateCode.trim());
+    (action.type !== 'send_message' ||
+      (action.templateCode.trim() && action.templateCode.length <= MAX_TEMPLATE_CODE));
 
   const submit = () => {
     const condition =
@@ -112,8 +120,22 @@ export function RuleForm({ rule, onSubmit, submitting, onCancel }: RuleFormProps
 
   return (
     <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
-      <TextField label="Nombre" required value={name} onChange={(event) => setName(event.target.value)} />
-      <TextAreaField label="Descripción" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} />
+      <TextField
+        label="Nombre"
+        required
+        maxLength={MAX_NAME}
+        value={name}
+        error={maxLengthError(name, MAX_NAME, 'Nombre')}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <TextAreaField
+        label="Descripción"
+        rows={2}
+        maxLength={MAX_DESCRIPTION}
+        value={description}
+        error={maxLengthError(description, MAX_DESCRIPTION, 'Descripción')}
+        onChange={(event) => setDescription(event.target.value)}
+      />
 
       {complexCondition && (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-700">
@@ -214,7 +236,9 @@ export function RuleForm({ rule, onSubmit, submitting, onCancel }: RuleFormProps
             <TextField
               label="Código de plantilla"
               required
+              maxLength={MAX_TEMPLATE_CODE}
               value={action.templateCode}
+              error={maxLengthError(action.templateCode, MAX_TEMPLATE_CODE, 'Código')}
               onChange={(event) => setAction((current) => ({ ...current, templateCode: event.target.value }))}
             />
           </div>

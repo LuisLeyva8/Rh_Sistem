@@ -4,9 +4,18 @@ import sys
 import structlog
 
 
+class HealthCheckFilter(logging.Filter):
+    """Oculta requests de healthcheck (docker/orquestador) del access log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        return "/health" not in message
+
+
 def configure_logging(level: str = "INFO") -> None:
     """Logging estructurado JSON a stdout (12-factor)."""
     logging.basicConfig(format="%(message)s", stream=sys.stdout, level=level.upper())
+    logging.getLogger("uvicorn.access").addFilter(HealthCheckFilter())
 
     structlog.configure(
         processors=[

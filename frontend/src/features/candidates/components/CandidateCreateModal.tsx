@@ -13,7 +13,7 @@ const CV_ACCEPT = 'application/pdf,.doc,.docx,image/jpeg,image/png';
 
 const schema = z.object({
   vacancy_id: z.string().min(1, 'Selecciona una vacante'),
-  full_name: z.string().trim().min(1, 'El nombre es obligatorio'),
+  full_name: z.string().trim().min(1, 'El nombre es obligatorio').max(200, 'Máximo 200 caracteres'),
   email: z.string().trim().email('Correo inválido'),
   phone: z.string().regex(/^$|^\+\d{1,3} \d{1,10}$/, 'Teléfono inválido'),
 });
@@ -82,7 +82,13 @@ export function CandidateCreateModal({
           error={errors.vacancy_id?.message}
           {...register('vacancy_id')}
         />
-        <TextField label="Nombre completo" required error={errors.full_name?.message} {...register('full_name')} />
+        <TextField
+          label="Nombre completo"
+          required
+          maxLength={200}
+          error={errors.full_name?.message}
+          {...register('full_name')}
+        />
         <TextField label="Correo" type="email" required error={errors.email?.message} {...register('email')} />
         <Controller
           control={control}

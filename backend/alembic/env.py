@@ -19,16 +19,8 @@ if config.config_file_name is not None:
 _settings = get_settings()
 config.set_main_option("sqlalchemy.url", _settings.database_admin_url or _settings.database_url)
 
-# Importar aquí los models.py de cada módulo para que autogenerate los vea.
-from app.modules.candidate_portal import models as _portal_models  # noqa: E402,F401
-from app.modules.candidates import models as _candidates_models  # noqa: E402,F401
-from app.modules.documents import models as _documents_models  # noqa: E402,F401
-from app.modules.psychometrics import models as _psychometrics_models  # noqa: E402,F401
-from app.modules.rules import models as _rules_models  # noqa: E402,F401
-from app.modules.tenants import models as _tenants_models  # noqa: E402,F401
-from app.modules.users import models as _users_models  # noqa: E402,F401
-from app.modules.vacancies import models as _vacancies_models  # noqa: E402,F401
-from app.modules.workflows import models as _workflows_models  # noqa: E402,F401
+# Importar aquí todos los models.py para que autogenerate los vea.
+import app.db.all_models  # noqa: E402,F401
 
 target_metadata = Base.metadata
 

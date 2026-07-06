@@ -5,6 +5,9 @@ import { TextAreaField, TextField } from '../../../shared/components/FormField';
 import { KeyValueEditor } from '../../../shared/components/KeyValueEditor';
 import { Modal } from '../../../shared/components/Modal';
 import { objectFromRows, rowsFromObject, type KeyValueRow } from '../../../shared/utils/keyValueJson';
+import { maxLengthError } from '../../../shared/utils/validation';
+
+const MAX_NAME = 100;
 
 interface PlanFormModalProps {
   open: boolean;
@@ -59,7 +62,7 @@ export function PlanFormModal({ open, onClose, onSubmit, submitting, plan }: Pla
   };
 
   const save = () => {
-    if (!name.trim()) return;
+    if (!name.trim() || name.length > MAX_NAME) return;
     const { value: limits, error } = objectFromRows(limitsRows);
     if (error) {
       setLimitsError(error);
@@ -78,7 +81,14 @@ export function PlanFormModal({ open, onClose, onSubmit, submitting, plan }: Pla
   return (
     <Modal open={open} onClose={close} title={plan ? 'Editar plan' : 'Nuevo plan'}>
       <div className="space-y-4">
-        <TextField label="Nombre" required value={name} onChange={(event) => setName(event.target.value)} />
+        <TextField
+          label="Nombre"
+          required
+          maxLength={MAX_NAME}
+          value={name}
+          error={maxLengthError(name, MAX_NAME, 'Nombre')}
+          onChange={(event) => setName(event.target.value)}
+        />
         <TextAreaField label="Descripción" rows={2} value={description ?? ''} onChange={(event) => setDescription(event.target.value)} />
         <TextField
           label="Precio mensual (MXN)"
@@ -101,7 +111,7 @@ export function PlanFormModal({ open, onClose, onSubmit, submitting, plan }: Pla
           <Button type="button" variant="secondary" onClick={close}>
             Cancelar
           </Button>
-          <Button type="button" disabled={!name.trim()} loading={submitting} onClick={save}>
+          <Button type="button" disabled={!name.trim() || name.length > MAX_NAME} loading={submitting} onClick={save}>
             Guardar
           </Button>
         </div>
