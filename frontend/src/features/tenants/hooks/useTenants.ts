@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
-import type { Page, TenantAdminCreate, TenantCreate, TenantRead, TenantUpdate, UserRead } from '../../../api/types';
+import type {
+  Page,
+  TenantAdminCreate,
+  TenantCreate,
+  TenantRead,
+  TenantUpdate,
+  UserRead,
+  UserUpdate,
+} from '../../../api/types';
 
 const LIST_KEY = ['tenants', 'list'] as const;
 const detailKey = (id: string) => ['tenants', 'detail', id] as const;
@@ -71,6 +79,41 @@ export function useCreateTenantAdmin(tenantId: string) {
   return useMutation({
     mutationFn: async (payload: TenantAdminCreate) => {
       const { data } = await api.post<UserRead>(`/api/v1/admin/tenants/${tenantId}/admins`, payload);
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['tenants', 'users', tenantId] }),
+  });
+}
+
+export function useUpdateTenantUser(tenantId: string, userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: UserUpdate) => {
+      const { data } = await api.patch<UserRead>(`/api/v1/admin/tenants/${tenantId}/users/${userId}`, payload);
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['tenants', 'users', tenantId] }),
+  });
+}
+
+/** Variante de `useUpdateTenantUser` con el id pasado en cada llamada, no fijado al construir el hook. */
+export function useSetTenantUserStatus(tenantId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, payload }: { userId: string; payload: UserUpdate }) => {
+      const { data } = await api.patch<UserRead>(`/api/v1/admin/tenants/${tenantId}/users/${userId}`, payload);
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['tenants', 'users', tenantId] }),
+  });
+}
+
+/** DELETE no borra: desactiva al usuario (`UserStatus.inactive`). */
+export function useDeactivateTenantUser(tenantId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const { data } = await api.delete<UserRead>(`/api/v1/admin/tenants/${tenantId}/users/${userId}`);
       return data;
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['tenants', 'users', tenantId] }),

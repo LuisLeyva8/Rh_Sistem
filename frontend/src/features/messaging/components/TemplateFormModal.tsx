@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MessageChannel, MessageTemplateCreate, MessageTemplateRead } from '../../../api/types';
 import { Button } from '../../../shared/components/Button';
 import { SelectField, TextAreaField, TextField } from '../../../shared/components/FormField';
@@ -19,6 +19,15 @@ export function TemplateFormModal({ open, onClose, onSubmit, submitting, templat
   const [channel, setChannel] = useState<MessageChannel>(template?.channel ?? 'email');
   const [subject, setSubject] = useState(template?.subject ?? '');
   const [body, setBody] = useState(template?.body ?? '');
+
+  useEffect(() => {
+    if (!open) return;
+    setCode(template?.code ?? '');
+    setName(template?.name ?? '');
+    setChannel(template?.channel ?? 'email');
+    setSubject(template?.subject ?? '');
+    setBody(template?.body ?? '');
+  }, [open, template]);
 
   const close = () => {
     setCode('');

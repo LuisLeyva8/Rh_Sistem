@@ -96,6 +96,10 @@ function QuestionOptions({ questionIndex, control, register, errors }: {
           <div className="w-24">
             <TextField
               label="Puntaje"
+              type="number"
+              step="0.01"
+              min={0}
+              max={100}
               inputMode="decimal"
               error={errors.questions?.[questionIndex]?.options?.[optionIndex]?.score?.message}
               {...register(`questions.${questionIndex}.options.${optionIndex}.score`)}
@@ -156,6 +160,9 @@ export function TestForm({ test, onSubmit, submitting, onCancel }: TestFormProps
       />
       <TextField
         label="Límite de tiempo (minutos)"
+        type="number"
+        min={0}
+        step={1}
         inputMode="numeric"
         placeholder="Sin límite"
         error={errors.time_limit_minutes?.message}

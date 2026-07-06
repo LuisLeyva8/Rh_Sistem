@@ -85,6 +85,10 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
               <div className="w-28">
                 <TextField
                   label="Puntaje (0-10)"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={10}
                   inputMode="decimal"
                   value={row.score}
                   onChange={(event) => setRow(index, { score: event.target.value })}

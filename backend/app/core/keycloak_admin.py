@@ -142,6 +142,37 @@ class KeycloakAdminClient:
         if response.status_code not in (200, 204):
             raise IdentityProviderError("Failed to update user status in Keycloak")
 
+    async def update_profile(
+        self, user_id: str, *, email: str, first_name: str, last_name: str
+    ) -> None:
+        response = await self._request(
+            "PUT",
+            f"/users/{user_id}",
+            json={
+                "email": email,
+                "username": email,
+                "firstName": first_name,
+                "lastName": last_name,
+            },
+        )
+        if response.status_code == 409:
+            raise ConflictError("Email already registered in identity provider")
+        if response.status_code not in (200, 204):
+            raise IdentityProviderError("Failed to update user profile in Keycloak")
+
+    async def update_realm_role(self, user_id: str, *, old_role: str, new_role: str) -> None:
+        """Reemplaza el realm role: quita el anterior y asigna el nuevo."""
+        old_role_response = await self._request("GET", f"/roles/{old_role}")
+        if old_role_response.status_code == 200:
+            remove_response = await self._request(
+                "DELETE",
+                f"/users/{user_id}/role-mappings/realm",
+                json=[old_role_response.json()],
+            )
+            if remove_response.status_code not in (200, 204):
+                raise IdentityProviderError("Failed to remove previous realm role")
+        await self._assign_realm_role(user_id, new_role)
+
     async def reset_password(self, user_id: str, password: str, temporary: bool) -> None:
         response = await self._request(
             "PUT",

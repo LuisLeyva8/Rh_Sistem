@@ -110,6 +110,8 @@ class FakeIdentityAdmin:
         self.deleted: list[str] = []
         self.enabled_calls: list[tuple[str, bool]] = []
         self.password_resets: list[tuple[str, str, bool]] = []
+        self.profile_updates: list[dict[str, Any]] = []
+        self.role_updates: list[tuple[str, str, str]] = []
 
     async def create_user(self, **kwargs: Any) -> str:
         user_id = str(uuid4())
@@ -124,6 +126,16 @@ class FakeIdentityAdmin:
 
     async def delete_user(self, user_id: str) -> None:
         self.deleted.append(user_id)
+
+    async def update_profile(
+        self, user_id: str, *, email: str, first_name: str, last_name: str
+    ) -> None:
+        self.profile_updates.append(
+            {"id": user_id, "email": email, "first_name": first_name, "last_name": last_name}
+        )
+
+    async def update_realm_role(self, user_id: str, *, old_role: str, new_role: str) -> None:
+        self.role_updates.append((user_id, old_role, new_role))
 
 
 @pytest.fixture

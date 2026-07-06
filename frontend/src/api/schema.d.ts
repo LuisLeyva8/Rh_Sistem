@@ -81,7 +81,8 @@ export interface paths {
          * @description Baja lógica (status=inactive + deshabilitado en Keycloak).
          *
          *     No hay borrado físico: el usuario queda referenciado por auditoría
-         *     y procesos históricos.
+         *     y procesos históricos. Si el mismo usuario fue desactivado antes por
+         *     super_admin, un tenant_admin no puede reactivarlo (ver `update_user`).
          */
         delete: operations["deactivate_user_api_v1_users__user_id__delete"];
         options?: never;
@@ -178,6 +179,46 @@ export interface paths {
         patch: operations["update_tenant_api_v1_admin_tenants__tenant_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/tenants/{tenant_id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Tenant Logo
+         * @description Sube el logo de la empresa (PNG/JPEG, máx 5 MB) a MinIO.
+         */
+        post: operations["upload_tenant_logo_api_v1_admin_tenants__tenant_id__logo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants/{tenant_id}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tenant Users
+         * @description Personal (administradores, RH, entrevistadores) dado de alta en la empresa.
+         */
+        get: operations["list_tenant_users_api_v1_admin_tenants__tenant_id__users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenants/{tenant_id}/admins": {
         parameters: {
             query?: never;
@@ -196,6 +237,32 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants/{tenant_id}/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Deactivate Tenant User
+         * @description Baja lógica (status=inactive + deshabilitado en Keycloak). No hay borrado físico.
+         */
+        delete: operations["deactivate_tenant_user_api_v1_admin_tenants__tenant_id__users__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Tenant User
+         * @description Edita datos, permisos o estado (activar/desactivar) de un miembro del personal.
+         *
+         *     super_admin siempre puede reactivar, sin importar quién haya desactivado.
+         */
+        patch: operations["update_tenant_user_api_v1_admin_tenants__tenant_id__users__user_id__patch"];
         trace?: never;
     };
     "/api/v1/vacancies": {
@@ -1659,6 +1726,11 @@ export interface components {
         };
         /** Body_upload_exam_scan_api_v1_candidates__candidate_id__technical_exams__result_id__scan_post */
         Body_upload_exam_scan_api_v1_candidates__candidate_id__technical_exams__result_id__scan_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_tenant_logo_api_v1_admin_tenants__tenant_id__logo_post */
+        Body_upload_tenant_logo_api_v1_admin_tenants__tenant_id__logo_post: {
             /** File */
             file: string;
         };
@@ -3318,6 +3390,7 @@ export interface components {
             permissions: {
                 [key: string]: unknown;
             } | null;
+            deactivated_by: components["schemas"]["Role"] | null;
             /**
              * Created At
              * Format: date-time
@@ -3331,15 +3404,22 @@ export interface components {
         UserStatus: "active" | "inactive";
         /** UserUpdate */
         UserUpdate: {
+            /** Email */
+            email?: string | null;
             /** Full Name */
             full_name?: string | null;
             /** Phone */
             phone?: string | null;
+            role?: components["schemas"]["Role"] | null;
             /** Permissions */
             permissions?: {
                 [key: string]: unknown;
             } | null;
             status?: components["schemas"]["UserStatus"] | null;
+            /** Temporary Password */
+            temporary_password?: string | null;
+            /** Require Password Change */
+            require_password_change?: boolean | null;
         };
         /** VacancyCreate */
         VacancyCreate: {
@@ -4089,6 +4169,75 @@ export interface operations {
             };
         };
     };
+    upload_tenant_logo_api_v1_admin_tenants__tenant_id__logo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_tenant_logo_api_v1_admin_tenants__tenant_id__logo_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tenant_users_api_v1_admin_tenants__tenant_id__users_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_UserRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_tenant_admin_api_v1_admin_tenants__tenant_id__admins_post: {
         parameters: {
             query?: never;
@@ -4106,6 +4255,74 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_tenant_user_api_v1_admin_tenants__tenant_id__users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_tenant_user_api_v1_admin_tenants__tenant_id__users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -120,31 +120,78 @@ class UserService:
         user_id: UUID,
         data: UserUpdate,
         *,
+        actor_role: Role,
         manageable_roles: frozenset[Role],
     ) -> AppUser:
         user = await self.get_user(tenant_id, user_id)
         if user.role not in manageable_roles:
             raise CannotManageUserError()
 
-        changes = data.model_dump(exclude_unset=True)
+        changes = data.model_dump(
+            exclude_unset=True, exclude={"temporary_password", "require_password_change"}
+        )
+
+        new_role = changes.pop("role", None)
+        if new_role is not None and new_role != user.role:
+            if new_role not in manageable_roles:
+                raise CannotManageUserError()
+            if user.keycloak_sub:
+                await self._identity.update_realm_role(
+                    str(user.keycloak_sub), old_role=user.role.value, new_role=new_role.value
+                )
+            user.role = new_role
+
         new_status = changes.get("status")
-        if new_status is not None and new_status != user.status and user.keycloak_sub:
-            await self._identity.set_user_enabled(
-                str(user.keycloak_sub), new_status == UserStatus.ACTIVE
+        if new_status is not None and new_status != user.status:
+            # Solo quien desactivó (o super_admin) puede reactivar: si fue
+            # super_admin, un tenant_admin no puede revertirlo.
+            if (
+                new_status == UserStatus.ACTIVE
+                and user.deactivated_by == Role.SUPER_ADMIN
+                and actor_role != Role.SUPER_ADMIN
+            ):
+                raise CannotManageUserError()
+            if user.keycloak_sub:
+                await self._identity.set_user_enabled(
+                    str(user.keycloak_sub), new_status == UserStatus.ACTIVE
+                )
+            user.deactivated_by = actor_role if new_status == UserStatus.INACTIVE else None
+
+        new_email = changes.get("email")
+        if new_email is not None and new_email != user.email and user.keycloak_sub:
+            full_name = changes.get("full_name", user.full_name)
+            first_name, _, last_name = full_name.partition(" ")
+            await self._identity.update_profile(
+                str(user.keycloak_sub), email=new_email, first_name=first_name, last_name=last_name
             )
 
         for field, value in changes.items():
             setattr(user, field, value)
+
+        if data.temporary_password and user.keycloak_sub:
+            await self._identity.reset_password(
+                str(user.keycloak_sub),
+                data.temporary_password,
+                data.require_password_change if data.require_password_change is not None else True,
+            )
+
+        if new_email is not None:
+            try:
+                await self._users.flush()
+            except IntegrityError as exc:
+                raise EmailAlreadyExistsError() from exc
+
         return user
 
     async def deactivate_user(
-        self, tenant_id: UUID, user_id: UUID, *, manageable_roles: frozenset[Role]
+        self, tenant_id: UUID, user_id: UUID, *, actor_role: Role, manageable_roles: frozenset[Role]
     ) -> AppUser:
         """Baja lógica: el expediente y la trazabilidad se conservan."""
         return await self.update_user(
             tenant_id,
             user_id,
             UserUpdate(status=UserStatus.INACTIVE),
+            actor_role=actor_role,
             manageable_roles=manageable_roles,
         )
 

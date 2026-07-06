@@ -44,6 +44,12 @@ class AppUser(TimestampMixin, Base):
         default=UserStatus.ACTIVE,
         server_default="active",
     )
+    # Rol de quien desactivó al usuario (None si está activo o nunca fue
+    # desactivado). Si fue super_admin, solo super_admin puede reactivarlo;
+    # si fue tenant_admin, ambos pueden.
+    deactivated_by: Mapped[Role | None] = mapped_column(
+        SAEnum(Role, name="user_role", values_callable=lambda e: [m.value for m in e])
+    )
     # Permisos finos por usuario (ej. {"can_create_vacancies": true});
     # se evalúan en fases posteriores.
     permissions: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

@@ -197,3 +197,81 @@ async def test_tenant_admin_cannot_manage_other_tenant_admins(
     )
 
     assert response.status_code == 403
+
+
+async def test_only_super_admin_can_reactivate_user_it_deactivated(
+    client: AsyncClient, make_token: TokenFactory
+) -> None:
+    super_token = make_token(roles=["super_admin"])
+    tenant = await _create_plan_and_tenant(client, super_token)
+    admin_token = make_token(roles=["tenant_admin"], tenant_id=tenant["id"])
+
+    created = await client.post(
+        "/api/v1/users",
+        json={
+            "email": "rh@acme.com",
+            "full_name": "Rosa Reclutadora",
+            "role": "rh",
+            "temporary_password": "Secret123!",
+        },
+        headers=_auth(admin_token),
+    )
+    user_id = created.json()["id"]
+
+    deactivated = await client.delete(
+        f"/api/v1/admin/tenants/{tenant['id']}/users/{user_id}", headers=_auth(super_token)
+    )
+    assert deactivated.status_code == 200
+
+    tenant_admin_attempt = await client.patch(
+        f"/api/v1/users/{user_id}", json={"status": "active"}, headers=_auth(admin_token)
+    )
+    assert tenant_admin_attempt.status_code == 403
+
+    super_admin_reactivation = await client.patch(
+        f"/api/v1/admin/tenants/{tenant['id']}/users/{user_id}",
+        json={"status": "active"},
+        headers=_auth(super_token),
+    )
+    assert super_admin_reactivation.status_code == 200
+    assert super_admin_reactivation.json()["status"] == "active"
+
+
+async def test_tenant_admin_and_super_admin_can_reactivate_user_tenant_admin_deactivated(
+    client: AsyncClient, make_token: TokenFactory
+) -> None:
+    super_token = make_token(roles=["super_admin"])
+    tenant = await _create_plan_and_tenant(client, super_token)
+    admin_token = make_token(roles=["tenant_admin"], tenant_id=tenant["id"])
+
+    created = await client.post(
+        "/api/v1/users",
+        json={
+            "email": "rh2@acme.com",
+            "full_name": "Roberto Reclutador",
+            "role": "rh",
+            "temporary_password": "Secret123!",
+        },
+        headers=_auth(admin_token),
+    )
+    user_id = created.json()["id"]
+
+    deactivated = await client.delete(f"/api/v1/users/{user_id}", headers=_auth(admin_token))
+    assert deactivated.status_code == 200
+
+    tenant_admin_reactivation = await client.patch(
+        f"/api/v1/users/{user_id}", json={"status": "active"}, headers=_auth(admin_token)
+    )
+    assert tenant_admin_reactivation.status_code == 200
+    assert tenant_admin_reactivation.json()["status"] == "active"
+
+    deactivated_again = await client.delete(f"/api/v1/users/{user_id}", headers=_auth(admin_token))
+    assert deactivated_again.status_code == 200
+
+    super_admin_reactivation = await client.patch(
+        f"/api/v1/admin/tenants/{tenant['id']}/users/{user_id}",
+        json={"status": "active"},
+        headers=_auth(super_token),
+    )
+    assert super_admin_reactivation.status_code == 200
+    assert super_admin_reactivation.json()["status"] == "active"

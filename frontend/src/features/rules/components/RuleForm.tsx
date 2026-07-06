@@ -128,6 +128,7 @@ export function RuleForm({ rule, onSubmit, submitting, onCancel }: RuleFormProps
         </p>
         {leaves.map((row, index) => {
           const numeric = NUMERIC_FIELDS.includes(row.field);
+          const isListOp = row.op === 'in' || row.op === 'not_in';
           return (
             <div key={index} className="flex flex-wrap items-end gap-2">
               <SelectField
@@ -153,8 +154,10 @@ export function RuleForm({ rule, onSubmit, submitting, onCancel }: RuleFormProps
               ) : (
                 <TextField
                   label="Valor"
+                  type={numeric && !isListOp ? 'number' : 'text'}
+                  step={numeric && !isListOp ? 'any' : undefined}
                   inputMode={numeric ? 'decimal' : 'text'}
-                  placeholder={row.op === 'in' || row.op === 'not_in' ? 'valor1, valor2…' : ''}
+                  placeholder={isListOp ? 'valor1, valor2…' : ''}
                   value={row.value}
                   onChange={(event) => setLeaf(index, { value: event.target.value })}
                 />

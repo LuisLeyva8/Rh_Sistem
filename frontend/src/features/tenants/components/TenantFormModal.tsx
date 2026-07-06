@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TenantRead, TenantStatus } from '../../../api/types';
 import { Button } from '../../../shared/components/Button';
-import { SelectField, TextAreaField, TextField } from '../../../shared/components/FormField';
+import { SelectField, TextField } from '../../../shared/components/FormField';
+import { KeyValueEditor } from '../../../shared/components/KeyValueEditor';
 import { Modal } from '../../../shared/components/Modal';
 import { TENANT_STATUS_LABELS } from '../../../shared/utils/labels';
+import { objectFromRows, rowsFromObject, type KeyValueRow } from '../../../shared/utils/keyValueJson';
 import { usePlans } from '../../plans/hooks/usePlans';
 import { toOptions } from '../../candidates/types';
 
@@ -25,7 +27,7 @@ interface TenantFormModalProps {
   tenant?: TenantRead;
 }
 
-/** `settings` se edita como JSON crudo: no hay schema fijo por tenant en el Swagger. */
+/** `settings` no tiene schema fijo por tenant en el Swagger: se edita como filas clave-valor tipadas. */
 export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }: TenantFormModalProps) {
   const { data: plans } = usePlans();
   const [name, setName] = useState(tenant?.name ?? '');
@@ -34,8 +36,20 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
   const [planId, setPlanId] = useState(tenant?.plan_id ?? '');
   const [status, setStatus] = useState<TenantStatus>(tenant?.status ?? 'active');
   const [expiresAt, setExpiresAt] = useState(tenant?.subscription_expires_at ? tenant.subscription_expires_at.slice(0, 10) : '');
-  const [settingsText, setSettingsText] = useState(JSON.stringify(tenant?.settings ?? {}, null, 2));
+  const [settingsRows, setSettingsRows] = useState<KeyValueRow[]>(rowsFromObject(tenant?.settings));
   const [settingsError, setSettingsError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setName(tenant?.name ?? '');
+    setLegalName(tenant?.legal_name ?? '');
+    setLogoFile(null);
+    setPlanId(tenant?.plan_id ?? '');
+    setStatus(tenant?.status ?? 'active');
+    setExpiresAt(tenant?.subscription_expires_at ? tenant.subscription_expires_at.slice(0, 10) : '');
+    setSettingsRows(rowsFromObject(tenant?.settings));
+    setSettingsError('');
+  }, [open, tenant]);
 
   const reset = () => {
     setName('');
@@ -44,7 +58,7 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
     setPlanId('');
     setStatus('active');
     setExpiresAt('');
-    setSettingsText('{}');
+    setSettingsRows([]);
     setSettingsError('');
   };
 
@@ -55,11 +69,9 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
 
   const save = () => {
     if (!name.trim() || !planId) return;
-    let settings: Record<string, unknown>;
-    try {
-      settings = settingsText.trim() ? JSON.parse(settingsText) : {};
-    } catch {
-      setSettingsError('JSON inválido');
+    const { value: settings, error } = objectFromRows(settingsRows);
+    if (error) {
+      setSettingsError(error);
       return;
     }
     setSettingsError('');
@@ -115,13 +127,7 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
           value={expiresAt}
           onChange={(event) => setExpiresAt(event.target.value)}
         />
-        <TextAreaField
-          label="Configuración (JSON)"
-          rows={4}
-          value={settingsText}
-          onChange={(event) => setSettingsText(event.target.value)}
-          error={settingsError}
-        />
+        <KeyValueEditor label="Configuración" rows={settingsRows} onChange={setSettingsRows} error={settingsError} />
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <Button type="button" variant="secondary" onClick={close}>
             Cancelar

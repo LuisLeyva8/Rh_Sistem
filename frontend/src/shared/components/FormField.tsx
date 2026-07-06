@@ -22,24 +22,40 @@ export function FieldWrapper({ label, error, required, children }: FieldWrapperP
   );
 }
 
-const CONTROL_CLASSES =
+export const CONTROL_CLASSES =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-50 disabled:text-slate-400';
-const ERROR_CLASSES = 'border-red-400 focus:border-red-500 focus:ring-red-500';
+export const ERROR_CLASSES = 'border-red-400 focus:border-red-500 focus:ring-red-500';
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   error?: string;
 }
 
+const DATE_LIKE_TYPES = new Set(['date', 'datetime-local', 'time', 'month', 'week']);
+
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, error, required, className = '', ...rest },
+  { label, error, required, className = '', onClick, ...rest },
   ref,
 ) {
+  // Firefox solo abre el selector al hacer click en el ícono; forzamos showPicker()
+  // para que el click en cualquier parte del campo lo despliegue (paridad con Chrome/Edge).
+  const isDateLike = typeof rest.type === 'string' && DATE_LIKE_TYPES.has(rest.type);
+
   return (
     <FieldWrapper label={label} error={error} required={required}>
       <input
         ref={ref}
         className={`${CONTROL_CLASSES} ${error ? ERROR_CLASSES : ''} ${className}`}
+        onClick={(event) => {
+          if (isDateLike && !rest.disabled && !rest.readOnly) {
+            try {
+              event.currentTarget.showPicker?.();
+            } catch {
+              // Ignora: algunos navegadores lanzan si no hay activación de usuario válida.
+            }
+          }
+          onClick?.(event);
+        }}
         {...rest}
       />
     </FieldWrapper>

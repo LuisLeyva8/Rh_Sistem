@@ -19,6 +19,9 @@ class UserRepository:
         await self._session.refresh(user)
         return user
 
+    async def flush(self) -> None:
+        await self._session.flush()
+
     async def get(self, tenant_id: UUID, user_id: UUID) -> AppUser | None:
         result = await self._session.scalars(
             select(AppUser).where(AppUser.id == user_id, AppUser.tenant_id == tenant_id)

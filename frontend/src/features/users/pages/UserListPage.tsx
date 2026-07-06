@@ -18,9 +18,21 @@ import { toOptions } from '../../candidates/types';
 import { EditUserModal } from '../components/EditUserModal';
 import { ResetPasswordModal } from '../components/ResetPasswordModal';
 import { UserFormModal } from '../components/UserFormModal';
-import { useCreateUser, useDeactivateUser, useResetPassword, useUpdateUser, useUsers } from '../hooks/useUsers';
+import {
+  useCreateUser,
+  useDeactivateUser,
+  useResetPassword,
+  useSetUserStatus,
+  useUpdateUser,
+  useUsers,
+} from '../hooks/useUsers';
 
 const PAGE_SIZE = 20;
+
+const EDITABLE_ROLE_OPTIONS = [
+  { value: 'rh', label: ROLE_LABELS.rh },
+  { value: 'interviewer', label: ROLE_LABELS.interviewer },
+];
 
 const ROLE_TONE: Record<AppRole, 'indigo' | 'sky' | 'green' | 'slate'> = {
   super_admin: 'indigo',
@@ -54,7 +66,7 @@ export function UserListPage() {
 
   const [deactivateTarget, setDeactivateTarget] = useState<UserRead | null>(null);
   const deactivateUser = useDeactivateUser();
-  const reactivateUser = useUpdateUser(deactivateTarget?.id ?? '');
+  const reactivateUser = useSetUserStatus();
 
   const rows = useMemo(() => {
     const items = data?.items ?? [];
@@ -86,14 +98,24 @@ export function UserListPage() {
             <Button size="sm" variant="ghost" onClick={() => setDeactivateTarget(u)} aria-label="Desactivar usuario">
               <UserX className="h-4 w-4" aria-hidden />
             </Button>
+          ) : u.deactivated_by === 'super_admin' ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled
+              title="Solo el super administrador puede reactivar a este usuario"
+              aria-label="Reactivar usuario (bloqueado: desactivado por super administrador)"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden />
+            </Button>
           ) : (
             <Button
               size="sm"
               variant="ghost"
-              loading={reactivateUser.isPending && deactivateTarget?.id === u.id}
+              loading={reactivateUser.isPending && reactivateUser.variables?.userId === u.id}
               onClick={() =>
                 reactivateUser.mutate(
-                  { status: 'active' },
+                  { userId: u.id, payload: { status: 'active' } },
                   {
                     onSuccess: () => toast('success', 'Usuario reactivado'),
                     onError: (error) => toast('error', apiErrorMessage(error, 'No se pudo reactivar')),
@@ -174,6 +196,7 @@ export function UserListPage() {
         open={Boolean(editing)}
         onClose={() => setEditing(undefined)}
         user={editing}
+        roleOptions={EDITABLE_ROLE_OPTIONS}
         submitting={updateUser.isPending}
         onSubmit={(payload: UserUpdate) =>
           updateUser.mutate(payload, {

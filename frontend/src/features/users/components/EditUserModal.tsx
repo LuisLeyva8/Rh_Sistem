@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import type { UserRead, UserUpdate } from '../../../api/types';
+import { useEffect, useState } from 'react';
+import type { Role, UserRead, UserUpdate } from '../../../api/types';
 import { Button } from '../../../shared/components/Button';
-import { TextField } from '../../../shared/components/FormField';
+import { SelectField, TextField } from '../../../shared/components/FormField';
 import { Modal } from '../../../shared/components/Modal';
+import { PhoneField } from '../../../shared/components/PhoneField';
 
 interface EditUserModalProps {
   open: boolean;
@@ -10,28 +11,50 @@ interface EditUserModalProps {
   onSubmit: (payload: UserUpdate) => void;
   submitting: boolean;
   user?: UserRead;
+  /** Roles que quien edita puede asignar (varía según sea tenant_admin o super_admin). */
+  roleOptions: { value: string; label: string }[];
 }
 
-export function EditUserModal({ open, onClose, onSubmit, submitting, user }: EditUserModalProps) {
-  const [fullName, setFullName] = useState(user?.full_name ?? '');
-  const [phone, setPhone] = useState(user?.phone ?? '');
-  const [canCreateVacancies, setCanCreateVacancies] = useState(
-    Boolean(user?.permissions?.can_create_vacancies),
-  );
+export function EditUserModal({ open, onClose, onSubmit, submitting, user, roleOptions }: EditUserModalProps) {
+  const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<Role | ''>('');
+  const [canCreateVacancies, setCanCreateVacancies] = useState(false);
+  const [changePassword, setChangePassword] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const [requirePasswordChange, setRequirePasswordChange] = useState(true);
 
-  const close = () => {
-    setFullName('');
-    setPhone('');
-    setCanCreateVacancies(false);
-    onClose();
-  };
+  useEffect(() => {
+    if (open && user) {
+      setEmail(user.email);
+      setFullName(user.full_name);
+      setPhone(user.phone ?? '');
+      setRole(user.role);
+      setCanCreateVacancies(Boolean(user.permissions?.can_create_vacancies));
+      setChangePassword(false);
+      setTemporaryPassword('');
+      setRequirePasswordChange(true);
+    }
+  }, [open, user]);
+
+  const canSubmit =
+    email.trim() && fullName.trim() && role && (!changePassword || temporaryPassword.length >= 8);
 
   return (
-    <Modal open={open} onClose={close} title="Editar usuario">
+    <Modal open={open} onClose={onClose} title="Editar usuario">
       <div className="space-y-4">
+        <TextField label="Correo" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <TextField label="Nombre completo" required value={fullName} onChange={(event) => setFullName(event.target.value)} />
-        <TextField label="Teléfono" value={phone ?? ''} onChange={(event) => setPhone(event.target.value)} />
-        {user?.role === 'rh' && (
+        <PhoneField value={phone} onChange={setPhone} />
+        <SelectField
+          label="Rol"
+          required
+          options={roleOptions}
+          value={role}
+          onChange={(event) => setRole(event.target.value as Role)}
+        />
+        {role === 'rh' && (
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
               type="checkbox"
@@ -41,20 +64,52 @@ export function EditUserModal({ open, onClose, onSubmit, submitting, user }: Edi
             Puede crear vacantes
           </label>
         )}
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={changePassword}
+            onChange={(event) => setChangePassword(event.target.checked)}
+          />
+          Asignar nueva contraseña temporal
+        </label>
+        {changePassword && (
+          <>
+            <TextField
+              label="Contraseña temporal"
+              required
+              placeholder="Mínimo 8 caracteres"
+              value={temporaryPassword}
+              onChange={(event) => setTemporaryPassword(event.target.value)}
+            />
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={requirePasswordChange}
+                onChange={(event) => setRequirePasswordChange(event.target.checked)}
+              />
+              Pedir cambio de contraseña en el próximo acceso
+            </label>
+          </>
+        )}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-          <Button type="button" variant="secondary" onClick={close}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
           <Button
             type="button"
-            disabled={!fullName.trim()}
+            disabled={!canSubmit}
             loading={submitting}
             onClick={() =>
               onSubmit({
+                email: email.trim(),
                 full_name: fullName.trim(),
                 phone: phone.trim() || null,
-                ...(user?.role === 'rh'
-                  ? { permissions: { ...user.permissions, can_create_vacancies: canCreateVacancies } }
+                role: role as Role,
+                ...(role === 'rh'
+                  ? { permissions: { ...user?.permissions, can_create_vacancies: canCreateVacancies } }
+                  : {}),
+                ...(changePassword
+                  ? { temporary_password: temporaryPassword, require_password_change: requirePasswordChange }
                   : {}),
               })
             }

@@ -46,6 +46,9 @@ export function RankingWeightsForm() {
           <TextField
             key={key}
             label={label}
+            type="number"
+            min={0}
+            step={1}
             inputMode="numeric"
             value={values[key]}
             onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}

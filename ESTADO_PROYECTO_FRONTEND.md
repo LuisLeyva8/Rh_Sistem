@@ -32,7 +32,7 @@
 | Portal sin docs/confirmación entrevista/estado | Portal solo: exchange + psicométrico + examen técnico (+proctoring). Resto TODO backend |
 | Reportes limitados | Solo funnel/stage-times/overview. Export CSV client-side |
 | Audit-log sin filtros | Tabla paginada simple |
-| Config de bloques de workflow sin schema por tipo expuesto en Swagger | `BlockFormModal` edita `config` como JSON crudo (textarea); el backend valida el schema Pydantic específico de cada `block_type` al guardar. Reemplazar por 12 formularios tipados es mejora futura |
+| Config de bloques de workflow sin schema por tipo expuesto en Swagger | Resuelto: `BlockFormModal` ahora arma el schema Zod y el sub-formulario específico por `block_type` (`features/workflows/blockConfigs.ts`, espejo manual de `CONFIG_SCHEMAS` en `backend/app/modules/workflows/blocks.py` — actualizar ambos si cambia uno). `send_message`/`psychometric_test` traen selects poblados desde `/message-templates` y `/psychometric-tests` (`hooks/useBlockConfigOptions.ts`) |
 | Envío de mensajes desde expediente sin picker de plantillas en UI | `SendMessageRequest` soporta `template_code`, pero el tab Mensajes solo arma mensaje ad-hoc (canal+asunto+body); no hay endpoint de catálogo de plantillas consumido aún |
 | Panel IA sin desglose/explicación textual | Solo se muestra `ai_match_score`; sin endpoint de explicación ni componentes por criterio (ver hueco #4 de Dashboard/Ranking) |
 | `TestCreate/TestUpdate.questions` es `Dict[str, Any][]` sin schema fijo | Definimos localmente `PsychometricQuestion { text, category?, options[] }` (`features/psychometrics/types.ts`) como forma propia del constructor; el backend la acepta tal cual por ser JSON libre. No confundir con contrato del backend — es una convención nuestra |
@@ -47,7 +47,7 @@
 | No existe `/admin/ai-usage` en el Swagger (ningún método) | Se deja como `ComingSoonPage` en `PLACEHOLDER_ROUTES` de forma permanente; no hay nada que construir hasta que el backend exponga el endpoint |
 | `GET /api/v1/users` no acepta filtro por `tenant_id` ni `role` (solo `page/size`) | `UserListPage` trae la página completa y filtra por rol client-side (mismo patrón que `useRecruiters`/`useCandidates`). Para `super_admin` esta pantalla depende de cómo el backend resuelva el tenant en su JWT (probablemente sin `tenant_id` → RLS puede devolver vacío); no se puede seleccionar tenant desde el frontend porque no hay parámetro para ello |
 | `POST /admin/tenants/{id}/admins` no tiene contraparte `GET` para listar administradores ya creados de una empresa | `TenantDetailPage` solo permite crear administradores nuevos (fire-and-forget); no se puede ver el listado de los ya existentes |
-| `TenantRead.settings` y `PlanRead.limits` son `Dict[str, Any]` sin schema fijo | Se editan como JSON crudo en `TenantFormModal`/`PlanFormModal`, mismo patrón que `config` de bloques de workflow (hueco previo) |
+| `TenantRead.settings` y `PlanRead.limits` son `Dict[str, Any]` sin schema fijo (a diferencia de `config` de bloques, aquí ni siquiera hay 12 formas conocidas que tipar) | Resuelto sin JSON crudo: `KeyValueEditor` (`shared/components/KeyValueEditor.tsx` + `shared/utils/keyValueJson.ts`) — filas clave-valor con tipo por fila (texto/número/sí-no/JSON, este último como escape hatch para valores anidados como `ranking_weights`). Usado en `TenantFormModal`/`PlanFormModal`; reutilizable para cualquier otro `Dict[str, Any]` sin schema que aparezca a futuro |
 
 ## Rutas (ver router.tsx como fuente de verdad)
 

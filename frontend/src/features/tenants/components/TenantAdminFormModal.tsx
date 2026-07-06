@@ -3,6 +3,7 @@ import type { TenantAdminCreate } from '../../../api/types';
 import { Button } from '../../../shared/components/Button';
 import { TextField } from '../../../shared/components/FormField';
 import { Modal } from '../../../shared/components/Modal';
+import { PhoneField } from '../../../shared/components/PhoneField';
 
 interface TenantAdminFormModalProps {
   open: boolean;
@@ -38,7 +39,7 @@ export function TenantAdminFormModal({ open, onClose, onSubmit, submitting }: Te
       <div className="space-y-4">
         <TextField label="Correo" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <TextField label="Nombre completo" required value={fullName} onChange={(event) => setFullName(event.target.value)} />
-        <TextField label="Teléfono" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        <PhoneField value={phone} onChange={setPhone} />
         <TextField
           label="Contraseña temporal"
           required

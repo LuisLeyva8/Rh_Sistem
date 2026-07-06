@@ -20,7 +20,7 @@ from app.modules.tenants.schemas import (
 )
 from app.modules.tenants.service import TenantService
 from app.modules.users.repository import UserRepository
-from app.modules.users.schemas import TenantAdminCreate, UserRead
+from app.modules.users.schemas import TenantAdminCreate, UserRead, UserUpdate
 from app.modules.users.service import PLATFORM_MANAGEABLE_ROLES, UserService
 
 router = APIRouter(
@@ -151,5 +151,34 @@ async def create_tenant_admin(
         temporary_password=data.temporary_password,
         require_password_change=data.require_password_change,
         manageable_roles=PLATFORM_MANAGEABLE_ROLES,
+    )
+    return UserRead.model_validate(user)
+
+
+@router.patch("/tenants/{tenant_id}/users/{user_id}", response_model=UserRead)
+async def update_tenant_user(
+    service: UserServiceDep, tenant_id: UUID, user_id: UUID, data: UserUpdate
+) -> UserRead:
+    """Edita datos, permisos o estado (activar/desactivar) de un miembro del personal.
+
+    super_admin siempre puede reactivar, sin importar quién haya desactivado.
+    """
+    user = await service.update_user(
+        tenant_id,
+        user_id,
+        data,
+        actor_role=Role.SUPER_ADMIN,
+        manageable_roles=PLATFORM_MANAGEABLE_ROLES,
+    )
+    return UserRead.model_validate(user)
+
+
+@router.delete("/tenants/{tenant_id}/users/{user_id}", response_model=UserRead)
+async def deactivate_tenant_user(
+    service: UserServiceDep, tenant_id: UUID, user_id: UUID
+) -> UserRead:
+    """Baja lógica (status=inactive + deshabilitado en Keycloak). No hay borrado físico."""
+    user = await service.deactivate_user(
+        tenant_id, user_id, actor_role=Role.SUPER_ADMIN, manageable_roles=PLATFORM_MANAGEABLE_ROLES
     )
     return UserRead.model_validate(user)

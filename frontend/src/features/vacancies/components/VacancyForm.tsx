@@ -171,6 +171,9 @@ export function VacancyForm({ vacancy, onSubmit, submitting, onCancel }: Vacancy
       <div className="grid gap-4 sm:grid-cols-3">
         <TextField
           label="Salario mínimo"
+          type="number"
+          step="0.01"
+          min={0}
           inputMode="decimal"
           placeholder="0"
           error={errors.salary_min?.message}
@@ -178,6 +181,9 @@ export function VacancyForm({ vacancy, onSubmit, submitting, onCancel }: Vacancy
         />
         <TextField
           label="Salario máximo"
+          type="number"
+          step="0.01"
+          min={0}
           inputMode="decimal"
           placeholder="0"
           error={errors.salary_max?.message}
@@ -231,6 +237,9 @@ export function VacancyForm({ vacancy, onSubmit, submitting, onCancel }: Vacancy
       <div className="grid gap-4 sm:grid-cols-4">
         <TextField
           label="Núm. de posiciones"
+          type="number"
+          min={1}
+          step={1}
           inputMode="numeric"
           error={errors.positions_count?.message}
           {...register('positions_count')}

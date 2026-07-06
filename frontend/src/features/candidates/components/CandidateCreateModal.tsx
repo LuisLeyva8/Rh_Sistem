@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import type { CandidateCreate } from '../../../api/types';
 import { Button } from '../../../shared/components/Button';
 import { SelectField, TextField } from '../../../shared/components/FormField';
 import { Modal } from '../../../shared/components/Modal';
+import { PhoneField } from '../../../shared/components/PhoneField';
 import { useVacancies } from '../../vacancies/hooks/useVacancies';
 
 const CV_ACCEPT = 'application/pdf,.doc,.docx,image/jpeg,image/png';
@@ -14,7 +15,7 @@ const schema = z.object({
   vacancy_id: z.string().min(1, 'Selecciona una vacante'),
   full_name: z.string().trim().min(1, 'El nombre es obligatorio'),
   email: z.string().trim().email('Correo inválido'),
-  phone: z.string(),
+  phone: z.string().regex(/^$|^\+\d{1,3} \d{1,10}$/, 'Teléfono inválido'),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -51,6 +52,7 @@ export function CandidateCreateModal({
   const [cvFile, setCvFile] = useState<File | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -58,6 +60,10 @@ export function CandidateCreateModal({
     resolver: zodResolver(schema),
     defaultValues: { vacancy_id: defaultVacancyId ?? '', full_name: '', email: '', phone: '' },
   });
+
+  useEffect(() => {
+    if (open) reset({ vacancy_id: defaultVacancyId ?? '', full_name: '', email: '', phone: '' });
+  }, [open, defaultVacancyId, reset]);
 
   const close = () => {
     reset();
@@ -78,7 +84,11 @@ export function CandidateCreateModal({
         />
         <TextField label="Nombre completo" required error={errors.full_name?.message} {...register('full_name')} />
         <TextField label="Correo" type="email" required error={errors.email?.message} {...register('email')} />
-        <TextField label="Teléfono" error={errors.phone?.message} {...register('phone')} />
+        <Controller
+          control={control}
+          name="phone"
+          render={({ field }) => <PhoneField value={field.value} onChange={field.onChange} error={errors.phone?.message} />}
+        />
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">CV (PDF de preferencia)</label>
           <input

@@ -92,7 +92,9 @@ async def get_user(
 async def update_user(
     service: UserServiceDep, tenant_id: CurrentTenantId, user_id: UUID, data: UserUpdate
 ) -> UserRead:
-    user = await service.update_user(tenant_id, user_id, data, manageable_roles=STAFF_ROLES)
+    user = await service.update_user(
+        tenant_id, user_id, data, actor_role=Role.TENANT_ADMIN, manageable_roles=STAFF_ROLES
+    )
     return UserRead.model_validate(user)
 
 
@@ -103,9 +105,12 @@ async def deactivate_user(
     """Baja lógica (status=inactive + deshabilitado en Keycloak).
 
     No hay borrado físico: el usuario queda referenciado por auditoría
-    y procesos históricos.
+    y procesos históricos. Si el mismo usuario fue desactivado antes por
+    super_admin, un tenant_admin no puede reactivarlo (ver `update_user`).
     """
-    user = await service.deactivate_user(tenant_id, user_id, manageable_roles=STAFF_ROLES)
+    user = await service.deactivate_user(
+        tenant_id, user_id, actor_role=Role.TENANT_ADMIN, manageable_roles=STAFF_ROLES
+    )
     return UserRead.model_validate(user)
 
 

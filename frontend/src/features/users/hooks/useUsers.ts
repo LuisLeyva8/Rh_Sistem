@@ -37,6 +37,18 @@ export function useUpdateUser(userId: string) {
   });
 }
 
+/** Variante de `useUpdateUser` con el id pasado en cada llamada, no fijado al construir el hook. */
+export function useSetUserStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, payload }: { userId: string; payload: UserUpdate }) => {
+      const { data } = await api.patch<UserRead>(`/api/v1/users/${userId}`, payload);
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+  });
+}
+
 /** DELETE no borra: desactiva al usuario (`UserStatus.inactive`). */
 export function useDeactivateUser() {
   const queryClient = useQueryClient();
