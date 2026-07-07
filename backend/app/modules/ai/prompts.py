@@ -11,7 +11,7 @@ from string import Template
 
 _PROMPTS_DIR = Path(__file__).parent / "prompts"
 
-CV_ANALYSIS_PROMPT = "cv_analysis_v1"
+CV_ANALYSIS_PROMPT = "cv_analysis_v2"
 EXAM_GENERATION_PROMPT = "exam_generation_v1"
 EXAM_GRADING_PROMPT = "exam_grading_v1"
 RANKING_EXPLANATION_PROMPT = "ranking_explanation_v1"

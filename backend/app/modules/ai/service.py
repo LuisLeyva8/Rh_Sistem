@@ -8,6 +8,7 @@ siempre es del equipo de RH.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 import structlog
@@ -19,6 +20,7 @@ from app.modules.ai.models import AiOperation, TenantUsageMetric
 from app.modules.ai.prompts import CV_ANALYSIS_PROMPT, render_prompt
 from app.modules.ai.repository import UsageMetricRepository
 from app.modules.ai.schemas import CV_ANALYSIS_SCHEMA, CvAnalysis
+from app.modules.candidates.models import CandidateNote
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.documents.models import DocumentType
 from app.modules.documents.repository import DocumentRepository
@@ -46,6 +48,30 @@ async def find_latest_cv_key(
     return None
 
 
+def _render_notes(notes: list[CandidateNote]) -> str:
+    if not notes:
+        return "Sin notas internas registradas."
+    # Más recientes primero, tal como las devuelve el repositorio.
+    return "\n".join(f"- ({note.created_at:%Y-%m-%d}): {note.body}" for note in notes)
+
+
+def _technologies_comparison(
+    candidate_technologies: list[str], vacancy_technologies: list[str]
+) -> dict[str, list[str]]:
+    """Compara tecnologías del CV (extraídas por la IA) contra las de la
+    vacante, sin distinguir mayúsculas/acentos exactos de más."""
+    candidate_by_key = {tech.strip().lower(): tech for tech in candidate_technologies}
+    vacancy_by_key = {tech.strip().lower(): tech for tech in vacancy_technologies}
+    matched = [vacancy_by_key[key] for key in vacancy_by_key if key in candidate_by_key]
+    missing = [vacancy_by_key[key] for key in vacancy_by_key if key not in candidate_by_key]
+    extra = [candidate_by_key[key] for key in candidate_by_key if key not in vacancy_by_key]
+    return {
+        "matched_technologies": matched,
+        "missing_technologies": missing,
+        "extra_technologies": extra,
+    }
+
+
 async def run_cv_analysis(
     session: AsyncSession,
     storage: StoragePort,
@@ -70,6 +96,8 @@ async def run_cv_analysis(
         logger.info("cv_analysis_skipped_no_cv", candidate_id=str(candidate_id))
         return False
 
+    notes = await candidates.list_notes(tenant_id, candidate_id)
+
     pdf_bytes = await storage.get_object(cv_key)
     prompt = render_prompt(
         CV_ANALYSIS_PROMPT,
@@ -79,6 +107,7 @@ async def run_cv_analysis(
         requirements=vacancy.requirements or "No especificados",
         technologies=", ".join(vacancy.technologies) or "No especificadas",
         competencies=", ".join(vacancy.competencies) or "No especificadas",
+        notes=_render_notes(notes),
     )
     result = await llm.generate_structured(
         system=CV_ANALYSIS_SYSTEM,
@@ -88,7 +117,14 @@ async def run_cv_analysis(
     )
     analysis = CvAnalysis.model_validate(result.data)
 
-    candidate.ai_summary = analysis.summary.model_dump()
+    ai_summary: dict[str, Any] = {
+        "profile": analysis.summary.model_dump(),
+        "criteria_breakdown": [item.model_dump() for item in analysis.criteria_breakdown],
+        "comparison": _technologies_comparison(analysis.summary.technologies, vacancy.technologies),
+        "notes_considered": len(notes),
+    }
+
+    candidate.ai_summary = ai_summary
     candidate.ai_match_score = Decimal(str(round(analysis.match_score, 2)))
     candidate.ai_match_explanation = analysis.match_explanation
 

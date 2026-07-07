@@ -85,6 +85,13 @@ CV_ANALYSIS_RESPONSE: dict[str, Any] = {
     },
     "match_score": 85.5,
     "match_explanation": "Cubre stack y seniority; sin brechas relevantes.",
+    "criteria_breakdown": [
+        {"criterion": "Experiencia", "match_level": "cumple", "detail": "8 años vs. 5+ requeridos."},
+        {"criterion": "Seniority", "match_level": "cumple", "detail": "Perfil senior acorde a la vacante."},
+        {"criterion": "Tecnologías", "match_level": "cumple", "detail": "Python/FastAPI/PostgreSQL cubiertos."},
+        {"criterion": "Formación", "match_level": "cumple", "detail": "Ing. Sistemas, acorde al puesto."},
+        {"criterion": "Competencias", "match_level": "parcial", "detail": "No hay evidencia de liderazgo de equipo."},
+    ],
 }
 
 
@@ -489,7 +496,12 @@ async def test_cv_upload_queues_analysis_and_fills_ai_fields(
     candidate = await client.get(
         f"/api/v1/candidates/{candidate_id}", headers=_auth(env.rh_token)
     )
-    assert float(candidate.json()["ai_match_score"]) == 85.5
+    candidate_json = candidate.json()
+    assert float(candidate_json["ai_match_score"]) == 85.5
+    assert candidate_json["ai_match_explanation"] == CV_ANALYSIS_RESPONSE["match_explanation"]
+    assert candidate_json["ai_summary"]["criteria_breakdown"] == CV_ANALYSIS_RESPONSE["criteria_breakdown"]
+    assert candidate_json["ai_summary"]["comparison"]["matched_technologies"] == ["python", "fastapi", "postgresql"]
+    assert candidate_json["ai_summary"]["notes_considered"] == 0
 
     # Consumo IA del tenant (solo tenant_admin).
     usage_denied = await client.get("/api/v1/ai/usage", headers=_auth(env.rh_token))

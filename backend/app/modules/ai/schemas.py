@@ -1,8 +1,10 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.ai.models import AiOperation
+
+MatchLevel = Literal["cumple", "parcial", "no_cumple"]
 
 # JSON Schema para structured outputs de la API (sin constraints numéricos:
 # no los soporta; la validación fina la hace CvAnalysis abajo).
@@ -31,8 +33,21 @@ CV_ANALYSIS_SCHEMA: dict[str, Any] = {
         },
         "match_score": {"type": "number"},
         "match_explanation": {"type": "string"},
+        "criteria_breakdown": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "criterion": {"type": "string"},
+                    "match_level": {"type": "string", "enum": ["cumple", "parcial", "no_cumple"]},
+                    "detail": {"type": "string"},
+                },
+                "required": ["criterion", "match_level", "detail"],
+                "additionalProperties": False,
+            },
+        },
     },
-    "required": ["summary", "match_score", "match_explanation"],
+    "required": ["summary", "match_score", "match_explanation", "criteria_breakdown"],
     "additionalProperties": False,
 }
 
@@ -48,6 +63,16 @@ class CvSummary(BaseModel):
     achievements: list[str]
 
 
+class CriterionAssessment(BaseModel):
+    """Comparación puntual de un criterio del CV contra el requisito de la vacante."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    criterion: str
+    match_level: MatchLevel
+    detail: str
+
+
 class CvAnalysis(BaseModel):
     """Validación estricta de la salida del modelo."""
 
@@ -56,6 +81,7 @@ class CvAnalysis(BaseModel):
     summary: CvSummary
     match_score: float = Field(ge=0, le=100)
     match_explanation: str = Field(min_length=1)
+    criteria_breakdown: list[CriterionAssessment]
 
 
 class AnalysisQueuedResponse(BaseModel):

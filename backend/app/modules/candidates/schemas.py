@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -47,6 +48,8 @@ class CandidateRead(BaseModel):
     state_updated_at: datetime
     source: RecruitmentSource
     ai_match_score: Decimal | None
+    ai_match_explanation: str | None
+    ai_summary: dict[str, Any] | None
     created_at: datetime
 
 

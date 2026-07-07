@@ -1793,6 +1793,12 @@ export interface components {
             source: components["schemas"]["RecruitmentSource"];
             /** Ai Match Score */
             ai_match_score: string | null;
+            /** Ai Match Explanation */
+            ai_match_explanation: string | null;
+            /** Ai Summary */
+            ai_summary: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Created At
              * Format: date-time
