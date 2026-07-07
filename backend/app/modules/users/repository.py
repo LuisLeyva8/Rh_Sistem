@@ -1,9 +1,12 @@
+import builtins
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.users.models import AppUser
+from app.core.security.keycloak import Role
+from app.modules.users.models import AppUser, UserStatus
 
 
 class UserRepository:
@@ -51,3 +54,17 @@ class UserRepository:
             .offset(offset)
         )
         return list(result), total or 0
+
+    async def list_by_roles(
+        self, tenant_id: UUID, roles: Sequence[Role]
+    ) -> builtins.list[AppUser]:
+        """Activos con alguno de esos roles — usado para notificar resultado
+        de pruebas a RH/tenant_admin."""
+        result = await self._session.scalars(
+            select(AppUser).where(
+                AppUser.tenant_id == tenant_id,
+                AppUser.role.in_(roles),
+                AppUser.status == UserStatus.ACTIVE,
+            )
+        )
+        return list(result)

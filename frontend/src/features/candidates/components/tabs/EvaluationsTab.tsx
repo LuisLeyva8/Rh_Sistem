@@ -1,7 +1,7 @@
-import { FileText, Upload } from 'lucide-react';
+import { Eye, Upload } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { apiErrorMessage } from '../../../../api/client';
-import type { CandidateRead, ExamResultRead } from '../../../../api/types';
+import type { ExamResultRead, ResultRead, CandidateRead } from '../../../../api/types';
 import { Badge } from '../../../../shared/components/Badge';
 import { Button } from '../../../../shared/components/Button';
 import { SelectField } from '../../../../shared/components/FormField';
@@ -22,19 +22,129 @@ import {
 } from '../../hooks/useCandidateEvaluations';
 import { EXAM_RESULT_STATUS_LABELS, EXAM_RESULT_STATUS_TONES, RESULT_STATUS_LABELS, RESULT_STATUS_TONES } from '../../types';
 
-/** `grading_detail` es `Dict[str, Any][]` sin schema fijo (calificación IA); se muestra crudo. */
-function GradingDetailModal({ result, onClose }: { result: ExamResultRead | null; onClose: () => void }) {
+type PsychometricOption = { value: string; label: string; score: number };
+type PsychometricQuestionSnapshot = { id: number; text: string; options: PsychometricOption[] };
+
+/** Junta `questions_snapshot` (preguntas + puntaje por opción) con `answers`
+ * (opción elegida) para mostrar la revisión pregunta-por-pregunta. */
+function PsychometricAnswersModal({ result, onClose }: { result: ResultRead | null; onClose: () => void }) {
+  const questions = (result?.questions_snapshot ?? []) as unknown as PsychometricQuestionSnapshot[];
+  const answers = (result?.answers ?? {}) as Record<string, string>;
+
   return (
-    <Modal open={Boolean(result)} onClose={onClose} title={`Calificación · ${result?.exam_title ?? ''}`}>
-      <div className="max-h-[60vh] space-y-2 overflow-y-auto">
-        {(result?.grading_detail ?? []).map((item, index) => (
-          <pre key={index} className="whitespace-pre-wrap break-words rounded-md bg-slate-50 p-2 text-xs text-slate-700">
-            {JSON.stringify(item, null, 2)}
-          </pre>
-        ))}
-        {(!result?.grading_detail || result.grading_detail.length === 0) && (
-          <p className="text-sm text-slate-500">Sin detalle de calificación.</p>
-        )}
+    <Modal open={Boolean(result)} onClose={onClose} title={`Respuestas · ${result?.test_name ?? ''}`}>
+      <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
+        {questions.map((question) => {
+          const chosen = question.options.find((option) => option.value === answers[String(question.id)]);
+          const maxScore = Math.max(...question.options.map((option) => option.score));
+          return (
+            <div key={question.id} className="rounded-md border border-slate-200 p-3">
+              <div className="mb-1 flex items-start justify-between gap-2">
+                <p className="text-sm font-medium text-slate-800">{question.text}</p>
+                <Badge tone={chosen ? (chosen.score >= maxScore ? 'green' : 'amber') : 'slate'}>
+                  {chosen ? `${chosen.score}/${maxScore} pts` : 'Sin responder'}
+                </Badge>
+              </div>
+              <p className="text-xs text-slate-600">{chosen?.label ?? '—'}</p>
+            </div>
+          );
+        })}
+        {questions.length === 0 && <p className="text-sm text-slate-500">Sin detalle disponible.</p>}
+      </div>
+    </Modal>
+  );
+}
+
+type ExamOption = { value: string; label: string };
+type ExamQuestionSnapshot = {
+  id: number;
+  kind: 'multiple_choice' | 'open';
+  text: string;
+  points: number;
+  options?: ExamOption[] | null;
+  correct_value?: string | null;
+  expected_answer?: string | null;
+};
+type ExamGradingDetailItem = {
+  question_id: number;
+  kind: 'multiple_choice' | 'open';
+  earned_points: number;
+  max_points: number;
+  correct?: boolean;
+  feedback?: string;
+};
+
+/** Junta `questions_snapshot` (preguntas + opciones/guía), `answers`
+ * (respuesta del candidato) y `grading_detail` (puntos/correctitud) para
+ * mostrar la revisión pregunta-por-pregunta. */
+function ExamAnswersModal({ result, onClose }: { result: ExamResultRead | null; onClose: () => void }) {
+  const questions = (result?.questions_snapshot ?? []) as unknown as ExamQuestionSnapshot[];
+  const answers = (result?.answers ?? {}) as Record<string, string>;
+  const detailByQuestion = new Map(
+    ((result?.grading_detail ?? []) as unknown as ExamGradingDetailItem[]).map((item) => [item.question_id, item]),
+  );
+
+  return (
+    <Modal open={Boolean(result)} onClose={onClose} title={`Respuestas · ${result?.exam_title ?? ''}`}>
+      <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
+        {questions.map((question) => {
+          const detail = detailByQuestion.get(question.id);
+          const candidateAnswer = answers[String(question.id)];
+          return (
+            <div key={question.id} className="rounded-md border border-slate-200 p-3">
+              <div className="mb-2 flex items-start justify-between gap-2">
+                <p className="text-sm font-medium text-slate-800">{question.text}</p>
+                <Badge tone={detail ? (detail.earned_points >= detail.max_points ? 'green' : 'amber') : 'slate'}>
+                  {detail ? `${detail.earned_points}/${detail.max_points} pts` : `${question.points} pts`}
+                </Badge>
+              </div>
+              {question.kind === 'multiple_choice' ? (
+                <ul className="space-y-1">
+                  {(question.options ?? []).map((option) => {
+                    const isChosen = option.value === candidateAnswer;
+                    const isCorrect = option.value === question.correct_value;
+                    return (
+                      <li
+                        key={option.value}
+                        className={`rounded px-2 py-1 text-xs ${
+                          isCorrect
+                            ? 'bg-emerald-50 text-emerald-800'
+                            : isChosen
+                              ? 'bg-red-50 text-red-800'
+                              : 'text-slate-600'
+                        }`}
+                      >
+                        {isChosen ? '→ ' : ''}
+                        {option.label}
+                        {isCorrect ? ' (correcta)' : ''}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="space-y-1 text-xs">
+                  <p className="text-slate-700">
+                    <span className="font-medium">Respuesta: </span>
+                    {candidateAnswer || '—'}
+                  </p>
+                  {question.expected_answer && (
+                    <p className="text-slate-500">
+                      <span className="font-medium">Guía esperada: </span>
+                      {question.expected_answer}
+                    </p>
+                  )}
+                  {detail?.feedback && (
+                    <p className="text-slate-500">
+                      <span className="font-medium">Feedback IA: </span>
+                      {detail.feedback}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {questions.length === 0 && <p className="text-sm text-slate-500">Sin detalle disponible.</p>}
       </div>
     </Modal>
   );
@@ -47,6 +157,7 @@ function PsychometricSection({ candidate }: { candidate: CandidateRead }) {
   const cancel = useCancelPsychometricAssignment(candidate.id);
   const { toast } = useToast();
   const [testId, setTestId] = useState('');
+  const [answersResult, setAnswersResult] = useState<ResultRead | null>(null);
 
   return (
     <div className="space-y-3">
@@ -97,6 +208,11 @@ function PsychometricSection({ candidate }: { candidate: CandidateRead }) {
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone={RESULT_STATUS_TONES[result.status]}>{RESULT_STATUS_LABELS[result.status]}</Badge>
+                {result.status === 'completed' && (
+                  <Button size="sm" variant="ghost" onClick={() => setAnswersResult(result)}>
+                    <Eye className="h-4 w-4" aria-hidden />
+                  </Button>
+                )}
                 {result.status === 'pending' && (
                   <Button size="sm" variant="ghost" loading={cancel.isPending} onClick={() => cancel.mutate(result.id)}>
                     Cancelar
@@ -107,6 +223,7 @@ function PsychometricSection({ candidate }: { candidate: CandidateRead }) {
           ))}
         </ul>
       )}
+      <PsychometricAnswersModal result={answersResult} onClose={() => setAnswersResult(null)} />
     </div>
   );
 }
@@ -188,9 +305,9 @@ function TechnicalExamSection({ candidate }: { candidate: CandidateRead }) {
                 <Badge tone={EXAM_RESULT_STATUS_TONES[result.status]}>
                   {EXAM_RESULT_STATUS_LABELS[result.status]}
                 </Badge>
-                {result.grading_detail && result.grading_detail.length > 0 && (
+                {result.status === 'graded' && (
                   <Button size="sm" variant="ghost" onClick={() => setGradingResult(result)}>
-                    <FileText className="h-4 w-4" aria-hidden />
+                    <Eye className="h-4 w-4" aria-hidden />
                   </Button>
                 )}
                 {(result.status === 'pending' || result.status === 'submitted') && (
@@ -217,7 +334,7 @@ function TechnicalExamSection({ candidate }: { candidate: CandidateRead }) {
         </ul>
       )}
       <input ref={scanInputRef} type="file" accept="image/*,.pdf" className="hidden" onChange={onScanFileChange} />
-      <GradingDetailModal result={gradingResult} onClose={() => setGradingResult(null)} />
+      <ExamAnswersModal result={gradingResult} onClose={() => setGradingResult(null)} />
     </div>
   );
 }

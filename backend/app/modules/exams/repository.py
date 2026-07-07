@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.candidates.models import Candidate
 from app.modules.exams.models import ExamResult, ExamResultStatus, ExamStatus, TechnicalExam
 
 
@@ -80,18 +81,47 @@ class ExamResultRepository:
         return list(result)
 
     async def has_open(self, tenant_id: UUID, candidate_id: UUID, exam_id: UUID) -> bool:
-        """Pendiente o enviada sin calificar para el mismo examen."""
+        """Pendiente, enviada o en revisión manual para el mismo examen."""
         result = await self._session.scalar(
             select(func.count()).where(
                 ExamResult.tenant_id == tenant_id,
                 ExamResult.candidate_id == candidate_id,
                 ExamResult.exam_id == exam_id,
                 ExamResult.status.in_(
-                    [ExamResultStatus.PENDING, ExamResultStatus.SUBMITTED]
+                    [
+                        ExamResultStatus.PENDING,
+                        ExamResultStatus.SUBMITTED,
+                        ExamResultStatus.PENDING_REVIEW,
+                    ]
                 ),
             )
         )
         return bool(result)
+
+    async def has_assignments(self, tenant_id: UUID, exam_id: UUID) -> bool:
+        """True si el examen ya tiene alguna aplicación no cancelada."""
+        result = await self._session.scalar(
+            select(func.count()).where(
+                ExamResult.tenant_id == tenant_id,
+                ExamResult.exam_id == exam_id,
+                ExamResult.status != ExamResultStatus.CANCELLED,
+            )
+        )
+        return bool(result)
+
+    async def list_pending_review(
+        self, tenant_id: UUID
+    ) -> builtins.list[tuple[ExamResult, str]]:
+        result = await self._session.execute(
+            select(ExamResult, Candidate.full_name)
+            .join(Candidate, Candidate.id == ExamResult.candidate_id)
+            .where(
+                ExamResult.tenant_id == tenant_id,
+                ExamResult.status == ExamResultStatus.PENDING_REVIEW,
+            )
+            .order_by(ExamResult.submitted_at)
+        )
+        return [(row[0], row[1]) for row in result.all()]
 
     async def latest_graded_score(
         self, tenant_id: UUID, candidate_id: UUID

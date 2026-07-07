@@ -16,6 +16,7 @@ from uuid import UUID
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security.keycloak import Role
 from app.modules.ai.llm import LLMPort, LLMUnavailableError
 from app.modules.ai.models import AiOperation, TenantUsageMetric
 from app.modules.ai.prompts import EXAM_GRADING_PROMPT, render_prompt
@@ -32,7 +33,10 @@ from app.modules.exams.questions import (
     score_multiple_choice,
 )
 from app.modules.exams.repository import ExamResultRepository
+from app.modules.messaging.models import MessageTrigger
+from app.modules.messaging.service import MessageService
 from app.modules.rules.engine import RulesEngine
+from app.modules.users.repository import UserRepository
 from app.modules.workflows.engine import complete_matching_step
 from app.modules.workflows.models import BlockType
 
@@ -72,6 +76,38 @@ async def apply_graded_effects(
         comment=f"Examen técnico '{result.exam_title}' calificado",
     )
     await RulesEngine(session).on_state_changed(candidate)
+
+    staff = await UserRepository(session).list_by_roles(
+        result.tenant_id, [Role.TENANT_ADMIN, Role.RH]
+    )
+    message_service = MessageService(session)
+    for user in staff:
+        try:
+            await message_service.queue_system_notification(
+                candidate,
+                template_code="technical_exam_result_ready",
+                default_name="Resultado de examen técnico listo",
+                default_subject="Resultado de examen técnico disponible: $candidate_name",
+                default_body=(
+                    "El candidato $candidate_name completó el examen técnico "
+                    "'$exam_title' en $vacancy_title con score $score.\n\n"
+                    "Revisa el expediente para continuar el proceso."
+                ),
+                trigger=MessageTrigger.MANUAL,
+                variables={
+                    "exam_title": result.exam_title,
+                    "score": str(result.score),
+                },
+                recipient_override=user.email,
+            )
+        except Exception:
+            logger.warning(
+                "result_ready_notification_failed",
+                candidate_id=str(candidate.id),
+                template_code="technical_exam_result_ready",
+                recipient=user.email,
+                exc_info=True,
+            )
 
 
 def _answers_block(opens: list[ExamQuestion], answers: dict[str, str]) -> str:
@@ -116,17 +152,19 @@ async def run_exam_grading(
     answers: dict[str, str] = dict(result.answers)
     detail, earned = score_multiple_choice(questionnaire, answers)
     opens = open_questions(questionnaire)
+    ai_opens = [q for q in opens if q.grading_mode == "ai"]
+    human_opens = [q for q in opens if q.grading_mode == "human"]
 
-    if opens:  # sin abiertas (ej. vía OCR) no hay nada que preguntarle al LLM
+    if ai_opens:
         llm_result = await llm.generate_structured(
             system=EXAM_GRADING_SYSTEM,
             user_text=render_prompt(
-                EXAM_GRADING_PROMPT, answers_block=_answers_block(opens, answers)
+                EXAM_GRADING_PROMPT, answers_block=_answers_block(ai_opens, answers)
             ),
             schema=EXAM_GRADING_SCHEMA,
         )
         grades = {int(g["question_id"]): g for g in llm_result.data["grades"]}
-        for question in opens:
+        for question in ai_opens:
             grade = grades.get(question.id)
             if grade is None:
                 raise LLMUnavailableError(f"grading missing question {question.id}")
@@ -155,6 +193,18 @@ async def run_exam_grading(
             )
         )
         await usage.flush()
+
+    if human_opens:
+        # MC + abiertas IA ya calificadas; el resto lo cierra RH manualmente.
+        result.grading_detail = sorted(detail, key=lambda d: int(d["question_id"]))
+        result.status = ExamResultStatus.PENDING_REVIEW
+        await results.flush()
+        logger.info(
+            "exam_grading_pending_review",
+            result_id=str(result_id),
+            pending_question_ids=[q.id for q in human_opens],
+        )
+        return False
 
     finalize_graded_result(result, detail, earned, questionnaire.max_points())
     await apply_graded_effects(session, candidate, result)

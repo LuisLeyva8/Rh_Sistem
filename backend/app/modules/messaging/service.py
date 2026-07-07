@@ -12,6 +12,7 @@ from string import Template
 from uuid import UUID
 
 import structlog
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.candidates.exceptions import CandidateNotFoundError
@@ -83,6 +84,7 @@ class TemplateService:
 
 class MessageService:
     def __init__(self, session: AsyncSession) -> None:
+        self._session = session
         self._templates = MessageTemplateRepository(session)
         self._messages = MessageRepository(session)
         self._candidates = CandidateRepository(session)
@@ -96,25 +98,19 @@ class MessageService:
             "vacancy_title": vacancy.title if vacancy is not None else "",
         }
 
-    async def queue_from_template(
+    async def _queue_for_template(
         self,
         candidate: Candidate,
+        template: MessageTemplate,
         *,
-        template_code: str,
         trigger: MessageTrigger,
-        created_by: UUID | None = None,
-        variables: dict[str, str] | None = None,
-    ) -> Message:
-        """Encola un mensaje de plantilla. Lanza si la plantilla no existe /
-        está inactiva o el candidato no tiene contacto para el canal — el
-        que llama decide si eso es error del request (manual) o solo
-        bitácora (workflow/regla)."""
-        template = await self._templates.get_by_code(candidate.tenant_id, template_code)
-        if template is None or not template.is_active:
-            raise MessageTemplateNotFoundError()
-        recipient = resolve_recipient(candidate, template.channel)
+        created_by: UUID | None,
+        variables: dict[str, str] | None,
+        recipient_override: str | None,
+    ) -> Message | None:
+        recipient = recipient_override or resolve_recipient(candidate, template.channel)
         if recipient is None:
-            raise NoRecipientError(template.channel.value)
+            return None
 
         rendered_vars = {**await self._base_variables(candidate), **(variables or {})}
         message = await self._messages.add(
@@ -134,10 +130,97 @@ class MessageService:
             "message_queued",
             message_id=str(message.id),
             candidate_id=str(candidate.id),
-            template_code=template_code,
+            template_code=template.code,
             channel=template.channel.value,
             trigger=trigger.value,
         )
+        return message
+
+    async def queue_from_template(
+        self,
+        candidate: Candidate,
+        *,
+        template_code: str,
+        trigger: MessageTrigger,
+        created_by: UUID | None = None,
+        variables: dict[str, str] | None = None,
+    ) -> Message:
+        """Encola un mensaje de plantilla. Lanza si la plantilla no existe /
+        está inactiva o el candidato no tiene contacto para el canal — el
+        que llama decide si eso es error del request (manual) o solo
+        bitácora (workflow/regla)."""
+        template = await self._templates.get_by_code(candidate.tenant_id, template_code)
+        if template is None or not template.is_active:
+            raise MessageTemplateNotFoundError()
+        message = await self._queue_for_template(
+            candidate,
+            template,
+            trigger=trigger,
+            created_by=created_by,
+            variables=variables,
+            recipient_override=None,
+        )
+        if message is None:
+            raise NoRecipientError(template.channel.value)
+        return message
+
+    async def queue_system_notification(
+        self,
+        candidate: Candidate,
+        *,
+        template_code: str,
+        default_name: str,
+        default_subject: str | None,
+        default_body: str,
+        trigger: MessageTrigger,
+        variables: dict[str, str] | None = None,
+        recipient_override: str | None = None,
+    ) -> Message | None:
+        """Como queue_from_template pero para hooks automáticos: nunca lanza.
+        Autocrea la plantilla del tenant si no existe (código fijo, copy por
+        defecto editable después vía /message-templates) y si sigue sin
+        destinatario o la plantilla quedó desactivada, solo loguea y no
+        encola nada — el correo aquí es cortesía, no la operación principal."""
+        template = await self._templates.get_by_code(candidate.tenant_id, template_code)
+        if template is None:
+            try:
+                async with self._session.begin_nested():
+                    template = await self._templates.add(
+                        MessageTemplate(
+                            tenant_id=candidate.tenant_id,
+                            code=template_code,
+                            name=default_name,
+                            channel=MessageChannel.EMAIL,
+                            subject=default_subject,
+                            body=default_body,
+                        )
+                    )
+            except IntegrityError:
+                template = await self._templates.get_by_code(candidate.tenant_id, template_code)
+                if template is None:
+                    raise
+        if not template.is_active:
+            logger.info(
+                "system_notification_skipped_inactive_template",
+                candidate_id=str(candidate.id),
+                template_code=template_code,
+            )
+            return None
+
+        message = await self._queue_for_template(
+            candidate,
+            template,
+            trigger=trigger,
+            created_by=None,
+            variables=variables,
+            recipient_override=recipient_override,
+        )
+        if message is None:
+            logger.info(
+                "system_notification_skipped_no_recipient",
+                candidate_id=str(candidate.id),
+                template_code=template_code,
+            )
         return message
 
     async def queue_manual(

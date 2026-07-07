@@ -948,6 +948,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vacancies/{vacancy_id}/technical-exams/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Manual Exam
+         * @description Crea un examen con preguntas escritas por RH/tenant_admin: queda
+         *     `ready` de inmediato, sin pasar por el worker de generación con IA.
+         */
+        post: operations["create_manual_exam_api_v1_vacancies__vacancy_id__technical_exams_manual_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/technical-exams/{exam_id}": {
         parameters: {
             query?: never;
@@ -965,7 +986,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Manual Exam
+         * @description Reemplaza título/descripción/preguntas de un examen manual. Solo
+         *     mientras esté `ready` y sin candidatos asignados.
+         */
+        patch: operations["update_manual_exam_api_v1_technical_exams__exam_id__patch"];
         trace?: never;
     };
     "/api/v1/technical-exams/{exam_id}/archive": {
@@ -1042,6 +1068,48 @@ export interface paths {
          * @description Cancela la aplicación pendiente y revoca sus enlaces mágicos.
          */
         post: operations["cancel_exam_assignment_api_v1_candidates__candidate_id__technical_exams__result_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/technical-exams/results/pending-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pending Review
+         * @description Resultados con MC/abiertas-IA ya calificadas, esperando que RH
+         *     califique a mano las abiertas de `grading_mode='human'`.
+         */
+        get: operations["list_pending_review_api_v1_technical_exams_results_pending_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/technical-exams/results/{result_id}/manual-grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Manual Grade
+         * @description Combina las calificaciones manuales con lo ya calificado (MC/IA) y
+         *     cierra el resultado por el mismo camino que la calificación automática.
+         */
+        post: operations["submit_manual_grade_api_v1_technical_exams_results__result_id__manual_grade_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1756,6 +1824,11 @@ export interface components {
             photo_url?: string | null;
             /** @default manual */
             source: components["schemas"]["RecruitmentSource"];
+            /**
+             * Notify Candidate
+             * @default false
+             */
+            notify_candidate: boolean;
         };
         /** CandidateRead */
         CandidateRead: {
@@ -2030,6 +2103,7 @@ export interface components {
             /** Time Limit Minutes */
             time_limit_minutes: number | null;
             status: components["schemas"]["ExamStatus"];
+            source: components["schemas"]["ExamSource"];
             /** Generation Model */
             generation_model: string | null;
             /** Generation Error */
@@ -2045,6 +2119,39 @@ export interface components {
             questions: {
                 [key: string]: unknown;
             }[] | null;
+        };
+        /** ExamOption */
+        ExamOption: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+        };
+        /** ExamQuestion */
+        ExamQuestion: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "multiple_choice" | "open";
+            /** Text */
+            text: string;
+            /** Points */
+            points: number;
+            /** Options */
+            options?: components["schemas"]["ExamOption"][] | null;
+            /** Correct Value */
+            correct_value?: string | null;
+            /** Expected Answer */
+            expected_answer?: string | null;
+            /**
+             * Grading Mode
+             * @default ai
+             * @enum {string}
+             */
+            grading_mode: "ai" | "human";
         };
         /** ExamRead */
         ExamRead: {
@@ -2067,6 +2174,7 @@ export interface components {
             /** Time Limit Minutes */
             time_limit_minutes: number | null;
             status: components["schemas"]["ExamStatus"];
+            source: components["schemas"]["ExamSource"];
             /** Generation Model */
             generation_model: string | null;
             /** Generation Error */
@@ -2079,7 +2187,12 @@ export interface components {
              */
             created_at: string;
         };
-        /** ExamResultRead */
+        /**
+         * ExamResultRead
+         * @description `questions_snapshot` y `answers` viajan aquí porque este endpoint
+         *     solo lo consume RH/tenant_admin (nunca el candidato): permite reconstruir
+         *     la revisión pregunta-por-pregunta sin un endpoint aparte.
+         */
         ExamResultRead: {
             /**
              * Id
@@ -2096,6 +2209,14 @@ export interface components {
             /** Exam Title */
             exam_title: string;
             status: components["schemas"]["ExamResultStatus"];
+            /** Questions Snapshot */
+            questions_snapshot: {
+                [key: string]: unknown;
+            }[];
+            /** Answers */
+            answers: {
+                [key: string]: unknown;
+            } | null;
             /** Score */
             score: string | null;
             /** Grading Detail */
@@ -2118,7 +2239,12 @@ export interface components {
          * ExamResultStatus
          * @enum {string}
          */
-        ExamResultStatus: "pending" | "submitted" | "graded" | "cancelled";
+        ExamResultStatus: "pending" | "submitted" | "pending_review" | "graded" | "cancelled";
+        /**
+         * ExamSource
+         * @enum {string}
+         */
+        ExamSource: "ai" | "manual";
         /**
          * ExamStatus
          * @enum {string}
@@ -2323,6 +2449,35 @@ export interface components {
             location?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /**
+         * ManualExamCreate
+         * @description Usado tanto para crear como para editar (reemplazo completo) un
+         *     examen manual — no hace falta un schema de update separado.
+         */
+        ManualExamCreate: {
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
+            /** Time Limit Minutes */
+            time_limit_minutes?: number | null;
+            /** Questions */
+            questions: components["schemas"]["ExamQuestion"][];
+        };
+        /** ManualGradeItem */
+        ManualGradeItem: {
+            /** Question Id */
+            question_id: number;
+            /** Score */
+            score: number;
+            /** Feedback */
+            feedback?: string | null;
+        };
+        /** ManualGradeRequest */
+        ManualGradeRequest: {
+            /** Grades */
+            grades: components["schemas"]["ManualGradeItem"][];
         };
         /**
          * MeetingProvider
@@ -2531,6 +2686,51 @@ export interface components {
              */
             require_password_change: boolean;
         };
+        /** PendingReviewResultRead */
+        PendingReviewResultRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /** Exam Id */
+            exam_id: string | null;
+            /** Exam Title */
+            exam_title: string;
+            status: components["schemas"]["ExamResultStatus"];
+            /** Questions Snapshot */
+            questions_snapshot: {
+                [key: string]: unknown;
+            }[];
+            /** Answers */
+            answers: {
+                [key: string]: unknown;
+            } | null;
+            /** Score */
+            score: string | null;
+            /** Grading Detail */
+            grading_detail: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Assigned By */
+            assigned_by: string | null;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Graded At */
+            graded_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Candidate Name */
+            candidate_name: string;
+        };
         /** PlanCreate */
         PlanCreate: {
             /** Name */
@@ -2706,7 +2906,12 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
-        /** ResultRead */
+        /**
+         * ResultRead
+         * @description `questions_snapshot` y `answers` viajan aquí porque este endpoint
+         *     solo lo consume RH/tenant_admin (nunca el candidato): permite reconstruir
+         *     la revisión pregunta-por-pregunta sin un endpoint aparte.
+         */
         ResultRead: {
             /**
              * Id
@@ -2723,6 +2928,14 @@ export interface components {
             /** Test Name */
             test_name: string;
             status: components["schemas"]["ResultStatus"];
+            /** Questions Snapshot */
+            questions_snapshot: {
+                [key: string]: unknown;
+            }[];
+            /** Answers */
+            answers: {
+                [key: string]: unknown;
+            } | null;
             /** Score */
             score: string | null;
             /** Assigned By */
@@ -6072,6 +6285,41 @@ export interface operations {
             };
         };
     };
+    create_manual_exam_api_v1_vacancies__vacancy_id__technical_exams_manual_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vacancy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualExamCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_exam_api_v1_technical_exams__exam_id__get: {
         parameters: {
             query?: never;
@@ -6082,6 +6330,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_manual_exam_api_v1_technical_exams__exam_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualExamCreate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6247,6 +6530,61 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamResultRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pending_review_api_v1_technical_exams_results_pending_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingReviewResultRead"][];
+                };
+            };
+        };
+    };
+    submit_manual_grade_api_v1_technical_exams_results__result_id__manual_grade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualGradeRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

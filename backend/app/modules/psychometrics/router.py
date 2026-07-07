@@ -9,6 +9,7 @@ from app.core.security.keycloak import Role
 from app.db.session import PlatformSession, TenantScopedSession
 from app.modules.candidate_portal.tokens import TokenRepository
 from app.modules.candidates.repository import CandidateRepository
+from app.modules.messaging.service import MessageService
 from app.modules.psychometrics.repository import (
     PsychometricResultRepository,
     PsychometricTestRepository,
@@ -150,6 +151,7 @@ def _assignments(session: TenantScopedSession) -> AssignmentService:
         PsychometricResultRepository(session),
         CandidateRepository(session),
         TokenRepository(session),
+        message_service=MessageService(session),
     )
 
 

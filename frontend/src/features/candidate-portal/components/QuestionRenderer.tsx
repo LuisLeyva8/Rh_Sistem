@@ -3,12 +3,23 @@ import { TextAreaField } from '../../../shared/components/FormField';
 
 const TEXT_KEYS = ['text', 'question', 'prompt', 'stem'];
 
+type QuestionOption = { value: string; label: string };
+
+function isQuestionOption(value: unknown): value is QuestionOption {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).value === 'string' &&
+    typeof (value as Record<string, unknown>).label === 'string'
+  );
+}
+
 /**
- * Las preguntas llegan como `Dict[str, Any]` sin schema fijo — tanto las
- * psicométricas (forma propia definida en F7: `{text, category?, options}`)
- * como las de examen técnico (generadas por IA, forma desconocida). Este
- * renderer lee de forma defensiva las claves más probables; si no reconoce
- * nada, cae a mostrar el JSON crudo y una respuesta de texto libre.
+ * Las preguntas llegan como `Dict[str, Any]` sin schema fijo en el tipo de
+ * TS, pero tanto las psicométricas como las de examen técnico las sanea el
+ * backend a `{id, text, options: [{value, label}]}`. Este renderer lee de
+ * forma defensiva las claves más probables; si no reconoce nada, cae a
+ * mostrar el JSON crudo y una respuesta de texto libre.
  */
 export function QuestionRenderer({
   question,
@@ -24,7 +35,7 @@ export function QuestionRenderer({
   const text = TEXT_KEYS.map((key) => question[key]).find((v): v is string => typeof v === 'string');
   const category = typeof question.category === 'string' ? question.category : undefined;
   const options = Array.isArray(question.options)
-    ? question.options.filter((o): o is string => typeof o === 'string')
+    ? question.options.filter(isQuestionOption)
     : undefined;
 
   return (
@@ -39,15 +50,15 @@ export function QuestionRenderer({
       {options && options.length > 0 ? (
         <div className="space-y-2">
           {options.map((option) => (
-            <label key={option} className="flex items-center gap-2 text-sm text-slate-700">
+            <label key={option.value} className="flex items-center gap-2 text-sm text-slate-700">
               <input
                 type="radio"
                 name={`question-${index}`}
-                checked={value === option}
-                onChange={() => onChange(option)}
+                checked={value === option.value}
+                onChange={() => onChange(option.value)}
                 className="h-4 w-4 accent-indigo-600"
               />
-              {option}
+              {option.label}
             </label>
           ))}
         </div>

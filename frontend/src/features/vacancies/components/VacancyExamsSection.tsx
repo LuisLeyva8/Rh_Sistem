@@ -1,13 +1,80 @@
-import { Archive, Eye, Plus } from 'lucide-react';
+import { Archive, Eye, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { apiErrorMessage } from '../../../api/client';
+import type { ManualExamCreate } from '../../../api/types';
+import { Badge } from '../../../shared/components/Badge';
 import { Button } from '../../../shared/components/Button';
 import { TextField } from '../../../shared/components/FormField';
+import { Modal } from '../../../shared/components/Modal';
 import { Skeleton } from '../../../shared/components/Skeleton';
 import { useToast } from '../../../shared/components/Toast';
 import { ExamDetailModal } from './ExamDetailModal';
 import { ExamStatusBadge } from './ExamStatusBadge';
-import { useArchiveTechnicalExam, useCreateTechnicalExam, useVacancyTechnicalExams } from '../hooks/useTechnicalExams';
+import { ManualExamForm } from './ManualExamForm';
+import {
+  useArchiveTechnicalExam,
+  useCreateManualTechnicalExam,
+  useCreateTechnicalExam,
+  useTechnicalExamDetail,
+  useUpdateManualTechnicalExam,
+  useVacancyTechnicalExams,
+} from '../hooks/useTechnicalExams';
+
+function ManualExamModal({
+  vacancyId,
+  editExamId,
+  creating,
+  onClose,
+}: {
+  vacancyId: string;
+  editExamId: string | null;
+  creating: boolean;
+  onClose: () => void;
+}) {
+  const { toast } = useToast();
+  const createManual = useCreateManualTechnicalExam(vacancyId);
+  const updateManual = useUpdateManualTechnicalExam(vacancyId);
+  const { data: exam } = useTechnicalExamDetail(editExamId);
+  const open = creating || Boolean(editExamId);
+
+  function handleSubmit(payload: ManualExamCreate) {
+    if (editExamId) {
+      updateManual.mutate(
+        { examId: editExamId, payload },
+        {
+          onSuccess: () => {
+            toast('success', 'Examen actualizado');
+            onClose();
+          },
+          onError: (error) => toast('error', apiErrorMessage(error, 'No se pudo actualizar el examen')),
+        },
+      );
+      return;
+    }
+    createManual.mutate(payload, {
+      onSuccess: () => {
+        toast('success', 'Examen creado');
+        onClose();
+      },
+      onError: (error) => toast('error', apiErrorMessage(error, 'No se pudo crear el examen')),
+    });
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title={editExamId ? 'Editar examen manual' : 'Crear examen manual'}>
+      <div className="max-h-[75vh] overflow-y-auto">
+        {open && (
+          <ManualExamForm
+            exam={editExamId ? exam : undefined}
+            onSubmit={handleSubmit}
+            submitting={createManual.isPending || updateManual.isPending}
+            onCancel={onClose}
+          />
+        )}
+      </div>
+    </Modal>
+  );
+}
 
 export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
   const { data: exams, isLoading } = useVacancyTechnicalExams(vacancyId, { poll: true });
@@ -17,6 +84,8 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
   const [questionCount, setQuestionCount] = useState('20');
   const [timeLimit, setTimeLimit] = useState('');
   const [detailExamId, setDetailExamId] = useState<string | null>(null);
+  const [creatingManual, setCreatingManual] = useState(false);
+  const [editExamId, setEditExamId] = useState<string | null>(null);
 
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-5">
@@ -51,6 +120,10 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
           <Plus className="h-4 w-4" aria-hidden />
           Generar examen
         </Button>
+        <Button variant="secondary" onClick={() => setCreatingManual(true)}>
+          <Plus className="h-4 w-4" aria-hidden />
+          Crear manualmente
+        </Button>
       </div>
 
       {isLoading && <Skeleton className="h-20 w-full" />}
@@ -60,7 +133,12 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
           {exams.map((exam) => (
             <li key={exam.id} className="flex items-center justify-between rounded-md border border-slate-200 p-3 text-sm">
               <div>
-                <p className="font-medium text-slate-800">{exam.title}</p>
+                <div className="flex items-center gap-2">
+                  <p className="font-medium text-slate-800">{exam.title}</p>
+                  <Badge tone={exam.source === 'manual' ? 'indigo' : 'slate'}>
+                    {exam.source === 'manual' ? 'Manual' : 'IA'}
+                  </Badge>
+                </div>
                 <p className="text-xs text-slate-500">
                   {exam.question_count} preguntas
                   {exam.time_limit_minutes != null ? ` · ${exam.time_limit_minutes} min` : ''}
@@ -71,6 +149,11 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
                 <Button size="sm" variant="ghost" onClick={() => setDetailExamId(exam.id)}>
                   <Eye className="h-4 w-4" aria-hidden />
                 </Button>
+                {exam.source === 'manual' && exam.status === 'ready' && (
+                  <Button size="sm" variant="ghost" onClick={() => setEditExamId(exam.id)}>
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </Button>
+                )}
                 {exam.status !== 'archived' && (
                   <Button
                     size="sm"
@@ -93,6 +176,15 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
       )}
 
       <ExamDetailModal examId={detailExamId} onClose={() => setDetailExamId(null)} />
+      <ManualExamModal
+        vacancyId={vacancyId}
+        creating={creatingManual}
+        editExamId={editExamId}
+        onClose={() => {
+          setCreatingManual(false);
+          setEditExamId(null);
+        }}
+      />
     </section>
   );
 }

@@ -52,10 +52,17 @@ export type ExamRead = Schemas['ExamRead'];
 export type ExamCreate = Schemas['ExamCreate'];
 export type ExamDetailRead = Schemas['ExamDetailRead'];
 export type ExamStatus = Schemas['ExamStatus'];
+export type ExamSource = Schemas['ExamSource'];
 export type ExamResultRead = Schemas['ExamResultRead'];
 export type ExamResultStatus = Schemas['ExamResultStatus'];
 export type AssignExamRequest = Schemas['AssignExamRequest'];
 export type ExamAssignmentRead = Schemas['ExamAssignmentRead'];
+export type ExamQuestion = Schemas['ExamQuestion'];
+export type ExamOption = Schemas['ExamOption'];
+export type ManualExamCreate = Schemas['ManualExamCreate'];
+export type PendingReviewResultRead = Schemas['PendingReviewResultRead'];
+export type ManualGradeItem = Schemas['ManualGradeItem'];
+export type ManualGradeRequest = Schemas['ManualGradeRequest'];
 
 export type TestCreate = Schemas['TestCreate'];
 export type TestUpdate = Schemas['TestUpdate'];

@@ -23,6 +23,7 @@ class CandidateCreate(BaseModel):
     whatsapp: str | None = None
     photo_url: str | None = None
     source: RecruitmentSource = RecruitmentSource.MANUAL
+    notify_candidate: bool = False
 
 
 class CandidateUpdate(BaseModel):

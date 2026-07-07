@@ -44,3 +44,23 @@ class ExamResultNotPendingError(ConflictError):
 class InvalidExamAnswersError(DomainError):
     def __init__(self, reason: str) -> None:
         super().__init__("Invalid exam answers", details={"reason": reason})
+
+
+class ExamNotEditableError(ConflictError):
+    def __init__(self, reason: str) -> None:
+        super().__init__("Exam cannot be edited", details={"reason": reason})
+
+
+class ExamResultNotPendingReviewError(ConflictError):
+    def __init__(self, status: str) -> None:
+        super().__init__(
+            "Exam result is not pending manual review", details={"status": status}
+        )
+
+
+class ManualGradeMismatchError(DomainError):
+    def __init__(self, missing: Sequence[int], extra: Sequence[int]) -> None:
+        super().__init__(
+            "Manual grades do not match pending questions",
+            details={"missing": list(missing), "extra": list(extra)},
+        )

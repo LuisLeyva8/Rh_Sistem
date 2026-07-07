@@ -18,8 +18,12 @@ from app.modules.exams.schemas import (
     ExamDetailRead,
     ExamRead,
     ExamResultRead,
+    ManualExamCreate,
+    ManualGradeRequest,
+    PendingReviewResultRead,
 )
-from app.modules.exams.service import ExamAssignmentService, ExamService
+from app.modules.exams.service import ExamAssignmentService, ExamReviewService, ExamService
+from app.modules.messaging.service import MessageService
 from app.modules.users.dependencies import CurrentAppUser
 from app.modules.vacancies.repository import VacancyRepository
 
@@ -38,7 +42,10 @@ def _service(
     session: TenantScopedSession, queue: Annotated[JobQueuePort, Depends(get_job_queue)]
 ) -> ExamService:
     return ExamService(
-        TechnicalExamRepository(session), VacancyRepository(session), queue
+        TechnicalExamRepository(session),
+        VacancyRepository(session),
+        queue,
+        ExamResultRepository(session),
     )
 
 
@@ -58,6 +65,39 @@ async def create_exam(
     """Crea el examen y encola su generación con IA en el worker: nace en
     `generating` y queda `ready` (o `failed`) al terminar."""
     return ExamRead.model_validate(await service.create(tenant_id, actor, vacancy_id, data))
+
+
+@router.post(
+    "/vacancies/{vacancy_id}/technical-exams/manual",
+    response_model=ExamDetailRead,
+    status_code=201,
+)
+async def create_manual_exam(
+    service: ServiceDep,
+    tenant_id: CurrentTenantId,
+    actor: CurrentAppUser,
+    vacancy_id: UUID,
+    data: ManualExamCreate,
+) -> ExamDetailRead:
+    """Crea un examen con preguntas escritas por RH/tenant_admin: queda
+    `ready` de inmediato, sin pasar por el worker de generación con IA."""
+    return ExamDetailRead.model_validate(
+        await service.create_manual(tenant_id, actor, vacancy_id, data)
+    )
+
+
+@router.patch("/technical-exams/{exam_id}", response_model=ExamDetailRead)
+async def update_manual_exam(
+    service: ServiceDep,
+    tenant_id: CurrentTenantId,
+    exam_id: UUID,
+    data: ManualExamCreate,
+) -> ExamDetailRead:
+    """Reemplaza título/descripción/preguntas de un examen manual. Solo
+    mientras esté `ready` y sin candidatos asignados."""
+    return ExamDetailRead.model_validate(
+        await service.update_manual(tenant_id, exam_id, data)
+    )
 
 
 @router.get("/vacancies/{vacancy_id}/technical-exams", response_model=list[ExamRead])
@@ -100,6 +140,7 @@ def _assignments(session: TenantScopedSession) -> ExamAssignmentService:
         ExamResultRepository(session),
         CandidateRepository(session),
         TokenRepository(session),
+        message_service=MessageService(session),
     )
 
 
@@ -168,4 +209,53 @@ async def cancel_exam_assignment(
     """Cancela la aplicación pendiente y revoca sus enlaces mágicos."""
     return ExamResultRead.model_validate(
         await service.cancel(tenant_id, candidate_id, result_id)
+    )
+
+
+# ---------------------------------------------------------------------- #
+# Revisión manual de resultados en `pending_review` (RH y tenant_admin)
+# ---------------------------------------------------------------------- #
+
+review_router = APIRouter(
+    prefix="/api/v1/technical-exams/results",
+    tags=["technical-exams"],
+    dependencies=[Depends(require_role(Role.TENANT_ADMIN, Role.RH))],
+)
+
+
+def _review_service(session: TenantScopedSession) -> ExamReviewService:
+    return ExamReviewService(
+        session, ExamResultRepository(session), CandidateRepository(session)
+    )
+
+
+ReviewServiceDep = Annotated[ExamReviewService, Depends(_review_service)]
+
+
+@review_router.get("/pending-review", response_model=list[PendingReviewResultRead])
+async def list_pending_review(
+    service: ReviewServiceDep, tenant_id: CurrentTenantId
+) -> list[PendingReviewResultRead]:
+    """Resultados con MC/abiertas-IA ya calificadas, esperando que RH
+    califique a mano las abiertas de `grading_mode='human'`."""
+    pending = await service.list_pending_review(tenant_id)
+    return [
+        PendingReviewResultRead.model_validate(
+            {**ExamResultRead.model_validate(result).model_dump(), "candidate_name": name}
+        )
+        for result, name in pending
+    ]
+
+
+@review_router.post("/{result_id}/manual-grade", response_model=ExamResultRead)
+async def submit_manual_grade(
+    service: ReviewServiceDep,
+    tenant_id: CurrentTenantId,
+    result_id: UUID,
+    data: ManualGradeRequest,
+) -> ExamResultRead:
+    """Combina las calificaciones manuales con lo ya calificado (MC/IA) y
+    cierra el resultado por el mismo camino que la calificación automática."""
+    return ExamResultRead.model_validate(
+        await service.submit_manual_grades(tenant_id, result_id, data.grades)
     )

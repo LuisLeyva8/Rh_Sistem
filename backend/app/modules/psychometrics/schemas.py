@@ -66,6 +66,10 @@ class AssignmentRead(BaseModel):
 
 
 class ResultRead(BaseModel):
+    """`questions_snapshot` y `answers` viajan aquí porque este endpoint
+    solo lo consume RH/tenant_admin (nunca el candidato): permite reconstruir
+    la revisión pregunta-por-pregunta sin un endpoint aparte."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -73,6 +77,8 @@ class ResultRead(BaseModel):
     test_id: UUID | None
     test_name: str
     status: ResultStatus
+    questions_snapshot: list[dict[str, Any]]
+    answers: dict[str, Any] | None
     score: Decimal | None
     assigned_by: UUID | None
     completed_at: datetime | None

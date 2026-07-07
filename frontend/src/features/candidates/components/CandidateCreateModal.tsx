@@ -16,6 +16,7 @@ const schema = z.object({
   full_name: z.string().trim().min(1, 'El nombre es obligatorio').max(200, 'Máximo 200 caracteres'),
   email: z.string().trim().email('Correo inválido'),
   phone: z.string().regex(/^$|^\+\d{1,3} \d{1,10}$/, 'Teléfono inválido'),
+  notify_candidate: z.boolean(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -27,6 +28,7 @@ function toPayload(values: FormValues): CandidateCreate {
     email: values.email,
     phone: values.phone.trim() || null,
     source: 'manual',
+    notify_candidate: values.notify_candidate,
   };
 }
 
@@ -58,11 +60,13 @@ export function CandidateCreateModal({
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { vacancy_id: defaultVacancyId ?? '', full_name: '', email: '', phone: '' },
+    defaultValues: { vacancy_id: defaultVacancyId ?? '', full_name: '', email: '', phone: '', notify_candidate: false },
   });
 
   useEffect(() => {
-    if (open) reset({ vacancy_id: defaultVacancyId ?? '', full_name: '', email: '', phone: '' });
+    if (open) {
+      reset({ vacancy_id: defaultVacancyId ?? '', full_name: '', email: '', phone: '', notify_candidate: false });
+    }
   }, [open, defaultVacancyId, reset]);
 
   const close = () => {
@@ -104,6 +108,10 @@ export function CandidateCreateModal({
             className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
           />
         </div>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" {...register('notify_candidate')} />
+          Notificar al candidato por correo (acuse de postulación)
+        </label>
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <Button type="button" variant="secondary" onClick={close}>
             Cancelar

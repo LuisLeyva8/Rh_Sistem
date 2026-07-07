@@ -102,10 +102,16 @@ class ExamQuestion(BaseModel):
     options: list[ExamOption] | None = None
     correct_value: str | None = None
     expected_answer: str | None = None
+    # Solo aplica a "open": quién califica esta pregunta. Ausente en preguntas
+    # generadas por IA (anteriores a esta feature) => default "ai", mismo
+    # comportamiento de siempre.
+    grading_mode: Literal["ai", "human"] = "ai"
 
     @model_validator(mode="after")
     def consistent_by_kind(self) -> Self:
         if self.kind == "multiple_choice":
+            if self.grading_mode == "human":
+                raise ValueError("grading_mode='human' only applies to open questions")
             if not self.options or len(self.options) < 2:
                 raise ValueError("multiple_choice requires at least 2 options")
             values = [option.value for option in self.options]
@@ -114,8 +120,8 @@ class ExamQuestion(BaseModel):
             if self.correct_value not in values:
                 raise ValueError("correct_value must match one of the options")
         else:
-            if not self.expected_answer:
-                raise ValueError("open questions require expected_answer")
+            if self.grading_mode == "ai" and not self.expected_answer:
+                raise ValueError("open questions with grading_mode='ai' require expected_answer")
         return self
 
 

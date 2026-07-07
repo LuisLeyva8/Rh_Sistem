@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security.keycloak import Role
 from app.modules.candidates.exceptions import CandidateNotFoundError
-from app.modules.candidates.models import CandidateState, StateTrigger
+from app.modules.candidates.models import Candidate, CandidateState, StateTrigger
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.transitions import apply_forward_transition
 from app.modules.interviews.exceptions import (
@@ -38,6 +38,8 @@ from app.modules.interviews.schemas import (
     InterviewUpdate,
     compute_overall_score,
 )
+from app.modules.messaging.models import MessageTrigger
+from app.modules.messaging.service import MessageService
 from app.modules.rules.engine import RulesEngine
 from app.modules.users.models import AppUser, UserStatus
 from app.modules.users.repository import UserRepository
@@ -53,6 +55,8 @@ _STATE_BY_KIND = {
     InterviewKind.HR: CandidateState.HR_INTERVIEW,
     InterviewKind.TECHNICAL: CandidateState.TECHNICAL_INTERVIEW,
 }
+
+_RESCHEDULE_FIELDS = {"scheduled_at", "duration_minutes", "meeting_provider", "meeting_url", "location"}
 
 
 class InterviewService:
@@ -102,6 +106,22 @@ class InterviewService:
             interviewer_id=str(interviewer.id),
             kind=data.kind.value,
         )
+        await self._notify_interview(
+            candidate,
+            interview,
+            template_code="interview_scheduled",
+            default_name="Entrevista agendada",
+            default_subject="Tu entrevista ha sido agendada",
+            default_body=(
+                "Hola $candidate_name,\n\n"
+                "Se agendó tu entrevista para el proceso de $vacancy_title:\n\n"
+                "Fecha y hora: $scheduled_at\n"
+                "Duración: $duration_minutes minutos\n"
+                "Ubicación: $location\n"
+                "Enlace: $meeting_url\n"
+                "Notas: $notes\n\nSaludos."
+            ),
+        )
         return interview
 
     async def list_by_candidate(
@@ -117,9 +137,31 @@ class InterviewService:
         interview = await self._get_or_raise(tenant_id, interview_id)
         if interview.status != InterviewStatus.SCHEDULED:
             raise InterviewNotScheduledError(interview.status.value)
-        for field, value in data.model_dump(exclude_unset=True).items():
+        changes = data.model_dump(exclude_unset=True)
+        for field, value in changes.items():
             setattr(interview, field, value)
         await self._interviews.flush()
+
+        if _RESCHEDULE_FIELDS & changes.keys():
+            candidate = await self._candidates.get(tenant_id, interview.candidate_id)
+            if candidate is not None:
+                await self._notify_interview(
+                    candidate,
+                    interview,
+                    template_code="interview_rescheduled",
+                    default_name="Entrevista reagendada",
+                    default_subject="Tu entrevista fue reagendada",
+                    default_body=(
+                        "Hola $candidate_name,\n\n"
+                        "Tu entrevista del proceso de $vacancy_title fue "
+                        "reagendada:\n\n"
+                        "Nueva fecha y hora: $scheduled_at\n"
+                        "Duración: $duration_minutes minutos\n"
+                        "Ubicación: $location\n"
+                        "Enlace: $meeting_url\n"
+                        "Notas: $notes\n\nSaludos."
+                    ),
+                )
         return interview
 
     async def cancel(self, tenant_id: UUID, interview_id: UUID) -> Interview:
@@ -139,6 +181,22 @@ class InterviewService:
         logger.info(
             "interview_closed", interview_id=str(interview_id), status=status.value
         )
+        if status == InterviewStatus.CANCELLED:
+            candidate = await self._candidates.get(tenant_id, interview.candidate_id)
+            if candidate is not None:
+                await self._notify_interview(
+                    candidate,
+                    interview,
+                    template_code="interview_cancelled",
+                    default_name="Entrevista cancelada",
+                    default_subject="Tu entrevista fue cancelada",
+                    default_body=(
+                        "Hola $candidate_name,\n\n"
+                        "Tu entrevista del proceso de $vacancy_title, agendada "
+                        "para $scheduled_at, fue cancelada. Nos pondremos en "
+                        "contacto si se reagenda.\n\nSaludos."
+                    ),
+                )
         return interview
 
     # ------------------------------------------------------------------ #
@@ -224,6 +282,42 @@ class InterviewService:
         if interview is None:
             raise InterviewNotFoundError()
         return interview
+
+    async def _notify_interview(
+        self,
+        candidate: Candidate,
+        interview: Interview,
+        *,
+        template_code: str,
+        default_name: str,
+        default_subject: str,
+        default_body: str,
+    ) -> None:
+        try:
+            await MessageService(self._session).queue_system_notification(
+                candidate,
+                template_code=template_code,
+                default_name=default_name,
+                default_subject=default_subject,
+                default_body=default_body,
+                trigger=MessageTrigger.MANUAL,
+                variables={
+                    "scheduled_at": interview.scheduled_at.isoformat(),
+                    "duration_minutes": str(interview.duration_minutes),
+                    "location": interview.location or "",
+                    "meeting_url": interview.meeting_url or "",
+                    "notes": interview.notes or "",
+                    "interview_kind": interview.kind.value,
+                },
+            )
+        except Exception:
+            logger.warning(
+                "interview_notification_failed",
+                candidate_id=str(candidate.id),
+                interview_id=str(interview.id),
+                template_code=template_code,
+                exc_info=True,
+            )
 
     async def _matches_active_interview_step(
         self, tenant_id: UUID, interview: Interview

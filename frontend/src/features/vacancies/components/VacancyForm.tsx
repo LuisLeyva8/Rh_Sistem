@@ -12,6 +12,7 @@ import {
   toOptions,
 } from '../types';
 import { useRecruiters } from '../hooks/useVacancies';
+import { useWorkflowTemplates } from '../../workflows/hooks/useWorkflowTemplates';
 
 const numericText = z.string().regex(/^\d*\.?\d*$/, 'Solo números');
 
@@ -43,6 +44,7 @@ const vacancySchema = z
     opens_at: z.string(),
     closes_at: z.string(),
     assigned_recruiter_id: z.string(),
+    workflow_template_id: z.string(),
   })
   .refine(
     (values) =>
@@ -81,7 +83,7 @@ function toPayload(values: VacancyFormValues): VacancyCreate {
     opens_at: values.opens_at ? `${values.opens_at}T00:00:00` : null,
     closes_at: values.closes_at ? `${values.closes_at}T00:00:00` : null,
     assigned_recruiter_id: values.assigned_recruiter_id || null,
-    workflow_template_id: null, // se asigna desde el editor de workflows (F6)
+    workflow_template_id: values.workflow_template_id || null,
   };
 }
 
@@ -105,6 +107,7 @@ function toFormValues(vacancy?: VacancyRead): VacancyFormValues {
     opens_at: vacancy?.opens_at ? vacancy.opens_at.slice(0, 10) : '',
     closes_at: vacancy?.closes_at ? vacancy.closes_at.slice(0, 10) : '',
     assigned_recruiter_id: vacancy?.assigned_recruiter_id ?? '',
+    workflow_template_id: vacancy?.workflow_template_id ?? '',
   };
 }
 
@@ -118,6 +121,7 @@ interface VacancyFormProps {
 
 export function VacancyForm({ vacancy, onSubmit, submitting, onCancel }: VacancyFormProps) {
   const { data: recruiters } = useRecruiters();
+  const { data: templates } = useWorkflowTemplates({ page: 1, size: 100, status: 'published' });
   const {
     register,
     handleSubmit,
@@ -254,13 +258,22 @@ export function VacancyForm({ vacancy, onSubmit, submitting, onCancel }: Vacancy
         <TextField label="Fecha de cierre" type="date" error={errors.closes_at?.message} {...register('closes_at')} />
       </div>
 
-      <SelectField
-        label="Reclutador asignado"
-        placeholder="Sin asignar"
-        options={(recruiters ?? []).map((user) => ({ value: user.id, label: user.full_name }))}
-        error={errors.assigned_recruiter_id?.message}
-        {...register('assigned_recruiter_id')}
-      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label="Reclutador asignado"
+          placeholder="Sin asignar"
+          options={(recruiters ?? []).map((user) => ({ value: user.id, label: user.full_name }))}
+          error={errors.assigned_recruiter_id?.message}
+          {...register('assigned_recruiter_id')}
+        />
+        <SelectField
+          label="Workflow asignado"
+          placeholder="Sin workflow"
+          options={(templates?.items ?? []).map((template) => ({ value: template.id, label: template.name }))}
+          error={errors.workflow_template_id?.message}
+          {...register('workflow_template_id')}
+        />
+      </div>
 
       <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
         <Button type="button" variant="secondary" onClick={onCancel}>

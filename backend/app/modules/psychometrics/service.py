@@ -12,6 +12,8 @@ from app.modules.candidates.exceptions import CandidateNotFoundError
 from app.modules.candidates.models import CandidateState, StateTrigger
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.transitions import apply_forward_transition
+from app.modules.messaging.models import MessageTrigger
+from app.modules.messaging.service import MessageService
 from app.modules.psychometrics.exceptions import (
     GlobalTestReadOnlyError,
     PendingResultExistsError,
@@ -131,11 +133,13 @@ class AssignmentService:
         results: PsychometricResultRepository,
         candidates: CandidateRepository,
         tokens: TokenRepository,
+        message_service: MessageService | None = None,
     ) -> None:
         self._tests = tests
         self._results = results
         self._candidates = candidates
         self._tokens = tokens
+        self._message_service = message_service
 
     async def assign(
         self,
@@ -192,6 +196,34 @@ class AssignmentService:
             candidate_id=str(candidate_id),
             test_id=str(test.id),
         )
+        if self._message_service is not None:
+            try:
+                await self._message_service.queue_system_notification(
+                    candidate,
+                    template_code="psychometric_test_assigned",
+                    default_name="Prueba psicométrica asignada",
+                    default_subject="Tienes una prueba psicométrica pendiente",
+                    default_body=(
+                        "Hola $candidate_name,\n\n"
+                        "Te hemos asignado la prueba psicométrica '$test_name' "
+                        "para el proceso de $vacancy_title. Contéstala en el "
+                        "siguiente enlace antes de $expires_at:\n\n$magic_link\n\n"
+                        "Saludos."
+                    ),
+                    trigger=MessageTrigger.MANUAL,
+                    variables={
+                        "magic_link": build_magic_link(raw_token),
+                        "test_name": test.name,
+                        "expires_at": token.expires_at.isoformat(),
+                    },
+                )
+            except Exception:
+                logger.warning(
+                    "psychometric_assignment_notification_failed",
+                    candidate_id=str(candidate_id),
+                    result_id=str(result.id),
+                    exc_info=True,
+                )
         return AssignmentRead(
             result_id=result.id,
             test_id=test.id,

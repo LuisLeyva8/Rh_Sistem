@@ -19,6 +19,7 @@ from app.modules.candidates.schemas import (
     TransitionRequest,
 )
 from app.modules.candidates.service import CandidateService
+from app.modules.messaging.service import MessageService
 from app.modules.rules.engine import RulesEngine
 from app.modules.users.dependencies import CurrentAppUser
 from app.modules.vacancies.repository import VacancyRepository
@@ -42,6 +43,7 @@ def _service(session: TenantScopedSession) -> CandidateService:
         workflow_engine=workflow_engine,
         workflow_templates=WorkflowTemplateRepository(session),
         rules_engine=RulesEngine(session, workflow_engine),
+        message_service=MessageService(session),
     )
 
 

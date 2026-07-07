@@ -1,6 +1,7 @@
 import {
   Building2,
   CalendarClock,
+  ClipboardCheck,
   ClipboardList,
   CreditCard,
   FileSearch,
@@ -38,6 +39,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Usuarios', path: '/users', icon: Users, roles: ['tenant_admin'] },
   { label: 'Vacantes', path: '/vacancies', icon: ClipboardList, roles: ['tenant_admin', 'rh'] },
   { label: 'Candidatos', path: '/candidates', icon: UserRound, roles: ['tenant_admin', 'rh'] },
+  { label: 'Revisión manual', path: '/exam-review', icon: ClipboardCheck, roles: ['tenant_admin', 'rh'] },
   { label: 'Workflows', path: '/workflows', icon: Workflow, roles: ['tenant_admin'] },
   { label: 'Biblioteca Psicométrica', path: '/psychometrics', icon: Library, roles: ['tenant_admin'] },
   { label: 'Mis Entrevistas', path: '/my-interviews', icon: CalendarClock, roles: ['interviewer'] },

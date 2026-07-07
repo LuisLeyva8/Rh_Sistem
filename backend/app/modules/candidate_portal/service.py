@@ -23,7 +23,7 @@ from app.modules.candidate_portal.schemas import (
 )
 from app.modules.candidate_portal.security import CandidateAuth, issue_candidate_jwt
 from app.modules.candidate_portal.tokens import TokenRepository, is_token_valid
-from app.modules.candidates.models import CandidateState, StateTrigger
+from app.modules.candidates.models import Candidate, CandidateState, StateTrigger
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.transitions import apply_forward_transition
 from app.modules.exams.exceptions import ExamResultNotFoundError, ExamResultNotPendingError
@@ -35,13 +35,17 @@ from app.modules.exams.questions import (
     score_multiple_choice,
     validate_answers,
 )
+from app.core.security.keycloak import Role
 from app.modules.exams.repository import ExamResultRepository
+from app.modules.messaging.models import MessageTrigger
+from app.modules.messaging.service import MessageService
 from app.modules.proctoring.service import close_session_for_result
 from app.modules.psychometrics.exceptions import ResultNotFoundError, ResultNotPendingError
 from app.modules.psychometrics.models import ResultStatus
 from app.modules.psychometrics.repository import PsychometricResultRepository
 from app.modules.psychometrics.scoring import compute_score, sanitize_questions
 from app.modules.rules.engine import RulesEngine
+from app.modules.users.repository import UserRepository
 from app.modules.workflows.engine import complete_matching_step
 from app.modules.workflows.models import BlockType
 
@@ -95,6 +99,47 @@ class PortalService:
         token = await self._tokens.get(auth.tenant_id, auth.token_id)
         if token is None or not is_token_valid(token):
             raise InvalidMagicLinkError()
+
+    async def _notify_staff_result_ready(
+        self,
+        candidate: Candidate,
+        *,
+        template_code: str,
+        default_name: str,
+        default_subject: str,
+        variables: dict[str, str],
+    ) -> None:
+        """Avisa a todo tenant_admin/RH del tenant que un resultado quedó
+        listo — el candidato nunca ve su score, así que quien lo espera es
+        el staff, no él."""
+        staff = await UserRepository(self._session).list_by_roles(
+            candidate.tenant_id, [Role.TENANT_ADMIN, Role.RH]
+        )
+        message_service = MessageService(self._session)
+        for user in staff:
+            try:
+                await message_service.queue_system_notification(
+                    candidate,
+                    template_code=template_code,
+                    default_name=default_name,
+                    default_subject=default_subject,
+                    default_body=(
+                        "El candidato $candidate_name completó '$test_name' "
+                        "en $vacancy_title con score $score.\n\n"
+                        "Revisa el expediente para continuar el proceso."
+                    ),
+                    trigger=MessageTrigger.MANUAL,
+                    variables=variables,
+                    recipient_override=user.email,
+                )
+            except Exception:
+                logger.warning(
+                    "result_ready_notification_failed",
+                    candidate_id=str(candidate.id),
+                    template_code=template_code,
+                    recipient=user.email,
+                    exc_info=True,
+                )
 
     # ------------------------------------------------------------------ #
     # Psicométrico
@@ -158,6 +203,14 @@ class PortalService:
         # El score ya está persistido: las reglas pueden condicionar sobre
         # psychometric_score (ej. "score > 80 → examen técnico").
         await RulesEngine(self._session).on_state_changed(candidate)
+
+        await self._notify_staff_result_ready(
+            candidate,
+            template_code="psychometric_result_ready",
+            default_name="Resultado de psicométrico listo",
+            default_subject="Resultado de psicométrico disponible: $candidate_name",
+            variables={"test_name": result.test_name, "score": str(score)},
+        )
 
         logger.info(
             "psychometric_submitted",

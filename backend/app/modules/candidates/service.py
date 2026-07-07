@@ -23,6 +23,8 @@ from app.modules.candidates.models import (
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.schemas import CandidateCreate, CandidateUpdate
 from app.modules.candidates.state_machine import validate_transition
+from app.modules.messaging.models import MessageTrigger
+from app.modules.messaging.service import MessageService
 from app.modules.rules.engine import RulesEngine
 from app.modules.users.models import AppUser
 from app.modules.vacancies.exceptions import VacancyNotFoundError
@@ -42,12 +44,14 @@ class CandidateService:
         workflow_engine: WorkflowEngine | None = None,
         workflow_templates: WorkflowTemplateRepository | None = None,
         rules_engine: RulesEngine | None = None,
+        message_service: MessageService | None = None,
     ) -> None:
         self._candidates = candidates
         self._vacancies = vacancies
         self._workflow_engine = workflow_engine
         self._workflow_templates = workflow_templates
         self._rules_engine = rules_engine
+        self._message_service = message_service
 
     async def register(self, tenant_id: UUID, actor: AppUser, data: CandidateCreate) -> Candidate:
         """Alta del candidato en una vacante `open` + primer registro de historial."""
@@ -57,7 +61,9 @@ class CandidateService:
         if vacancy.status != VacancyStatus.OPEN:
             raise VacancyNotOpenError()
 
-        candidate = Candidate(tenant_id=tenant_id, **data.model_dump())
+        candidate = Candidate(
+            tenant_id=tenant_id, **data.model_dump(exclude={"notify_candidate"})
+        )
         try:
             created = await self._candidates.add(candidate)
         except IntegrityError as exc:
@@ -93,6 +99,29 @@ class CandidateService:
             )
             if template is not None:
                 await self._workflow_engine.start(tenant_id, created, template, actor.id)
+
+        if data.notify_candidate and self._message_service is not None:
+            try:
+                await self._message_service.queue_system_notification(
+                    created,
+                    template_code="candidate_registration_ack",
+                    default_name="Acuse de postulación",
+                    default_subject="Hemos recibido tu postulación",
+                    default_body=(
+                        "Hola $candidate_name,\n\n"
+                        "Gracias por postularte a $vacancy_title. Hemos recibido tu "
+                        "solicitud y en breve nos pondremos en contacto contigo para "
+                        "los siguientes pasos del proceso (cuestionarios, exámenes "
+                        "técnicos o psicométricos según aplique).\n\nSaludos."
+                    ),
+                    trigger=MessageTrigger.MANUAL,
+                )
+            except Exception:
+                logger.warning(
+                    "candidate_registration_notification_failed",
+                    candidate_id=str(created.id),
+                    exc_info=True,
+                )
         return created
 
     async def get(self, tenant_id: UUID, candidate_id: UUID) -> Candidate:

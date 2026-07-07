@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
-import type { ExamCreate, ExamDetailRead, ExamRead } from '../../../api/types';
+import type { ExamCreate, ExamDetailRead, ExamRead, ManualExamCreate } from '../../../api/types';
 
 const LIST_KEY = (vacancyId: string) => ['vacancies', vacancyId, 'technical-exams'] as const;
 const DETAIL_KEY = (examId: string) => ['technical-exams', 'detail', examId] as const;
@@ -29,6 +29,34 @@ export function useCreateTechnicalExam(vacancyId: string) {
       return data;
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: LIST_KEY(vacancyId) }),
+  });
+}
+
+export function useCreateManualTechnicalExam(vacancyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: ManualExamCreate) => {
+      const { data } = await api.post<ExamDetailRead>(
+        `/api/v1/vacancies/${vacancyId}/technical-exams/manual`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: LIST_KEY(vacancyId) }),
+  });
+}
+
+export function useUpdateManualTechnicalExam(vacancyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ examId, payload }: { examId: string; payload: ManualExamCreate }) => {
+      const { data } = await api.patch<ExamDetailRead>(`/api/v1/technical-exams/${examId}`, payload);
+      return data;
+    },
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: LIST_KEY(vacancyId) });
+      void queryClient.invalidateQueries({ queryKey: DETAIL_KEY(variables.examId) });
+    },
   });
 }
 

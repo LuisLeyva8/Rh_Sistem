@@ -20,10 +20,17 @@ class ExamStatus(StrEnum):
     ARCHIVED = "archived"
 
 
+class ExamSource(StrEnum):
+    AI = "ai"
+    MANUAL = "manual"
+
+
 class ExamResultStatus(StrEnum):
     PENDING = "pending"
     # Enviado por el candidato; hay abiertas esperando calificación IA.
     SUBMITTED = "submitted"
+    # MC + abiertas IA ya calificadas; quedan abiertas de calificación humana.
+    PENDING_REVIEW = "pending_review"
     GRADED = "graded"
     CANCELLED = "cancelled"
 
@@ -56,6 +63,11 @@ class TechnicalExam(TimestampMixin, Base):
         _enum(ExamStatus, "technical_exam_status"),
         default=ExamStatus.GENERATING,
         server_default="generating",
+    )
+    source: Mapped[ExamSource] = mapped_column(
+        _enum(ExamSource, "technical_exam_source"),
+        default=ExamSource.AI,
+        server_default="ai",
     )
     questions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     # Trazabilidad de la generación (modelo, versión de prompt, error).

@@ -68,13 +68,19 @@ class SmtpMessageSender:
         message["Subject"] = subject or "RH-Connect"
         message.set_content(body)
 
+        # 465 = TLS implícito desde la conexión (aiosmtplib: use_tls); otros
+        # puertos (ej. 587) negocian TLS después del saludo (start_tls). Con
+        # start_tls en 465 el server nunca manda el saludo en plano y aiosmtplib
+        # cuelga hasta el timeout.
+        implicit_tls = self._use_tls and self._port == 465
         await aiosmtplib.send(
             message,
             hostname=self._host,
             port=self._port,
             username=self._user or None,
             password=self._password or None,
-            start_tls=self._use_tls,
+            use_tls=implicit_tls,
+            start_tls=self._use_tls and not implicit_tls,
         )
         logger.info("message_delivered_smtp", recipient=recipient, subject=subject)
 

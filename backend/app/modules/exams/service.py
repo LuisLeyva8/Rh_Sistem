@@ -7,6 +7,7 @@ import builtins
 from uuid import UUID, uuid4
 
 import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.storage import StoragePort
 from app.core.uploads import validate_file_signature
@@ -19,16 +20,34 @@ from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.transitions import apply_forward_transition
 from app.modules.documents.exceptions import FileTooLargeError, UnsupportedFileTypeError
 from app.modules.exams.exceptions import (
+    ExamNotEditableError,
     ExamNotFoundError,
     ExamNotReadyError,
     ExamResultNotFoundError,
     ExamResultNotPendingError,
+    ExamResultNotPendingReviewError,
+    ManualGradeMismatchError,
     PendingExamExistsError,
 )
-from app.modules.exams.models import ExamResult, ExamResultStatus, ExamStatus, TechnicalExam
+from app.modules.exams.grading import apply_graded_effects, finalize_graded_result
+from app.modules.exams.models import (
+    ExamResult,
+    ExamResultStatus,
+    ExamSource,
+    ExamStatus,
+    TechnicalExam,
+)
 from app.modules.exams.ocr import MAX_SCAN_BYTES, SCAN_CONTENT_TYPES
+from app.modules.exams.questions import ExamQuestionnaire, open_questions, validate_exam_questions
 from app.modules.exams.repository import ExamResultRepository, TechnicalExamRepository
-from app.modules.exams.schemas import ExamAssignmentRead, ExamCreate
+from app.modules.exams.schemas import (
+    ExamAssignmentRead,
+    ExamCreate,
+    ManualExamCreate,
+    ManualGradeItem,
+)
+from app.modules.messaging.models import MessageTrigger
+from app.modules.messaging.service import MessageService
 from app.modules.users.models import AppUser
 from app.modules.vacancies.exceptions import VacancyNotFoundError
 from app.modules.vacancies.repository import VacancyRepository
@@ -38,17 +57,20 @@ logger = structlog.get_logger(__name__)
 
 class ExamService:
     """Ciclo de vida del examen: se crea en `generating`, el worker lo llena
-    con IA y lo deja `ready` (o `failed` con el detalle)."""
+    con IA y lo deja `ready` (o `failed` con el detalle). Los manuales se
+    crean listos de una vez, sin pasar por el worker."""
 
     def __init__(
         self,
         exams: TechnicalExamRepository,
         vacancies: VacancyRepository,
         queue: JobQueuePort,
+        results: ExamResultRepository,
     ) -> None:
         self._exams = exams
         self._vacancies = vacancies
         self._queue = queue
+        self._results = results
 
     async def create(
         self, tenant_id: UUID, actor: AppUser, vacancy_id: UUID, data: ExamCreate
@@ -75,6 +97,60 @@ class ExamService:
             vacancy_id=str(vacancy_id),
             question_count=data.question_count,
         )
+        return exam
+
+    async def create_manual(
+        self, tenant_id: UUID, actor: AppUser, vacancy_id: UUID, data: ManualExamCreate
+    ) -> TechnicalExam:
+        vacancy = await self._vacancies.get(tenant_id, vacancy_id)
+        if vacancy is None:
+            raise VacancyNotFoundError()
+        questions = validate_exam_questions(
+            [question.model_dump(mode="json") for question in data.questions]
+        )
+        exam = await self._exams.add(
+            TechnicalExam(
+                tenant_id=tenant_id,
+                vacancy_id=vacancy_id,
+                created_by=actor.id,
+                title=data.title,
+                description=data.description,
+                source=ExamSource.MANUAL,
+                status=ExamStatus.READY,
+                question_count=len(questions),
+                time_limit_minutes=data.time_limit_minutes,
+                questions=questions,
+            )
+        )
+        logger.info(
+            "technical_exam_created_manual",
+            exam_id=str(exam.id),
+            vacancy_id=str(vacancy_id),
+            question_count=len(questions),
+        )
+        return exam
+
+    async def update_manual(
+        self, tenant_id: UUID, exam_id: UUID, data: ManualExamCreate
+    ) -> TechnicalExam:
+        exam = await self.get(tenant_id, exam_id)
+        if exam.source != ExamSource.MANUAL:
+            raise ExamNotEditableError("not_manual")
+        if exam.status != ExamStatus.READY:
+            raise ExamNotEditableError("not_ready")
+        if await self._results.has_assignments(tenant_id, exam_id):
+            raise ExamNotEditableError("has_assignments")
+
+        questions = validate_exam_questions(
+            [question.model_dump(mode="json") for question in data.questions]
+        )
+        exam.title = data.title
+        exam.description = data.description
+        exam.time_limit_minutes = data.time_limit_minutes
+        exam.questions = questions
+        exam.question_count = len(questions)
+        await self._exams.flush()
+        logger.info("technical_exam_updated_manual", exam_id=str(exam_id))
         return exam
 
     async def get(self, tenant_id: UUID, exam_id: UUID) -> TechnicalExam:
@@ -109,11 +185,13 @@ class ExamAssignmentService:
         results: ExamResultRepository,
         candidates: CandidateRepository,
         tokens: TokenRepository,
+        message_service: MessageService | None = None,
     ) -> None:
         self._exams = exams
         self._results = results
         self._candidates = candidates
         self._tokens = tokens
+        self._message_service = message_service
 
     async def assign(
         self,
@@ -171,6 +249,34 @@ class ExamAssignmentService:
             candidate_id=str(candidate_id),
             exam_id=str(exam.id),
         )
+        if self._message_service is not None:
+            try:
+                await self._message_service.queue_system_notification(
+                    candidate,
+                    template_code="technical_exam_assigned",
+                    default_name="Examen técnico asignado",
+                    default_subject="Tienes un examen técnico pendiente",
+                    default_body=(
+                        "Hola $candidate_name,\n\n"
+                        "Te hemos asignado el examen técnico '$exam_title' "
+                        "para el proceso de $vacancy_title. Contéstalo en el "
+                        "siguiente enlace antes de $expires_at:\n\n$magic_link\n\n"
+                        "Saludos."
+                    ),
+                    trigger=MessageTrigger.MANUAL,
+                    variables={
+                        "magic_link": build_magic_link(raw_token),
+                        "exam_title": exam.title,
+                        "expires_at": token.expires_at.isoformat(),
+                    },
+                )
+            except Exception:
+                logger.warning(
+                    "technical_exam_assignment_notification_failed",
+                    candidate_id=str(candidate_id),
+                    result_id=str(result.id),
+                    exc_info=True,
+                )
         return ExamAssignmentRead(
             result_id=result.id,
             exam_id=exam.id,
@@ -236,5 +342,81 @@ class ExamAssignmentService:
         revoked = await self._tokens.revoke_for_resource(tenant_id, result.id)
         logger.info(
             "technical_exam_cancelled", result_id=str(result_id), tokens_revoked=revoked
+        )
+        return result
+
+
+class ExamReviewService:
+    """Bandeja de resultados que quedaron en `pending_review`: RH/tenant_admin
+    califican a mano las abiertas con `grading_mode='human'` y el resultado
+    se cierra por el mismo camino que la calificación automática."""
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        results: ExamResultRepository,
+        candidates: CandidateRepository,
+    ) -> None:
+        self._session = session
+        self._results = results
+        self._candidates = candidates
+
+    async def list_pending_review(
+        self, tenant_id: UUID
+    ) -> builtins.list[tuple[ExamResult, str]]:
+        return await self._results.list_pending_review(tenant_id)
+
+    async def submit_manual_grades(
+        self,
+        tenant_id: UUID,
+        result_id: UUID,
+        grades: builtins.list[ManualGradeItem],
+    ) -> ExamResult:
+        result = await self._results.get(tenant_id, result_id)
+        if result is None:
+            raise ExamResultNotFoundError()
+        if result.status != ExamResultStatus.PENDING_REVIEW:
+            raise ExamResultNotPendingReviewError(result.status.value)
+        candidate = await self._candidates.get(tenant_id, result.candidate_id)
+        if candidate is None:
+            raise CandidateNotFoundError()
+
+        questionnaire = ExamQuestionnaire.model_validate(
+            {"questions": result.questions_snapshot}
+        )
+        pending = {
+            question.id: question
+            for question in open_questions(questionnaire)
+            if question.grading_mode == "human"
+        }
+        provided = {grade.question_id: grade for grade in grades}
+        missing = sorted(set(pending) - set(provided))
+        extra = sorted(set(provided) - set(pending))
+        if missing or extra:
+            raise ManualGradeMismatchError(missing, extra)
+
+        detail = list(result.grading_detail or [])
+        earned = sum(float(item["earned_points"]) for item in detail)
+        for question_id, question in pending.items():
+            grade = provided[question_id]
+            points = min(max(grade.score, 0.0), question.points)
+            earned += points
+            detail.append(
+                {
+                    "question_id": question_id,
+                    "kind": "open",
+                    "earned_points": points,
+                    "max_points": question.points,
+                    "feedback": grade.feedback or "",
+                    "graded_by": "human",
+                }
+            )
+
+        finalize_graded_result(result, detail, earned, questionnaire.max_points())
+        await apply_graded_effects(self._session, candidate, result)
+        logger.info(
+            "exam_manual_grading_completed",
+            result_id=str(result_id),
+            score=str(result.score),
         )
         return result

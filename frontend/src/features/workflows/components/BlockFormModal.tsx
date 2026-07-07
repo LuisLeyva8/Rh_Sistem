@@ -175,8 +175,8 @@ function BlockConfigFields({ blockType, control, register, errors }: BlockConfig
             label="Canal"
             options={[
               { value: 'email', label: 'Email' },
-              { value: 'whatsapp', label: 'WhatsApp' },
-              { value: 'sms', label: 'SMS' },
+              { value: 'whatsapp', label: 'WhatsApp -- proximamente' },
+              { value: 'sms', label: 'SMS -- proximamente' },
             ]}
             error={errors.channel?.message}
             {...register('config.channel' as const)}

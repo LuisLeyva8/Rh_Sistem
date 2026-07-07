@@ -23,6 +23,7 @@ from app.modules.candidate_portal.router import router as candidate_portal_route
 from app.modules.candidates.router import router as candidates_router
 from app.modules.documents.router import router as documents_router
 from app.modules.exams.router import assignment_router as exam_assignment_router
+from app.modules.exams.router import review_router as exam_review_router
 from app.modules.exams.router import router as exams_router
 from app.modules.interviews.router import interviewer_router as interviews_interviewer_router
 from app.modules.interviews.router import router as interviews_router
@@ -93,6 +94,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_router)
     app.include_router(exams_router)
     app.include_router(exam_assignment_router)
+    app.include_router(exam_review_router)
     app.include_router(interviews_router)
     app.include_router(interviews_interviewer_router)
     app.include_router(message_templates_router)

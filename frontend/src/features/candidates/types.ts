@@ -34,6 +34,7 @@ export const RESULT_STATUS_TONES: Record<ResultStatus, BadgeTone> = {
 export const EXAM_RESULT_STATUS_LABELS: Record<ExamResultStatus, string> = {
   pending: 'Pendiente',
   submitted: 'Enviado',
+  pending_review: 'En revisión manual',
   graded: 'Calificado',
   cancelled: 'Cancelado',
 };
@@ -41,6 +42,7 @@ export const EXAM_RESULT_STATUS_LABELS: Record<ExamResultStatus, string> = {
 export const EXAM_RESULT_STATUS_TONES: Record<ExamResultStatus, BadgeTone> = {
   pending: 'amber',
   submitted: 'sky',
+  pending_review: 'indigo',
   graded: 'green',
   cancelled: 'slate',
 };
@@ -66,8 +68,8 @@ export const INTERVIEW_STATUS_TONES: Record<InterviewStatus, BadgeTone> = {
 
 export const MESSAGE_CHANNEL_LABELS: Record<MessageChannel, string> = {
   email: 'Correo',
-  whatsapp: 'WhatsApp',
-  sms: 'SMS',
+  whatsapp: 'WhatsApp -- proximamente',
+  sms: 'SMS -- proximamente',
 };
 
 export const MESSAGE_STATUS_LABELS: Record<MessageStatus, string> = {

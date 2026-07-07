@@ -5,6 +5,7 @@ import { AppShell } from '../shared/layouts/AppShell';
 import { auditRoutes } from '../features/audit/routes';
 import { candidateRoutes } from '../features/candidates/routes';
 import { dashboardRoutes } from '../features/dashboard/routes';
+import { examReviewRoutes } from '../features/exam-review/routes';
 import { ForbiddenPage } from '../features/home/ForbiddenPage';
 import { HomePage } from '../features/home/HomePage';
 import { interviewRoutes } from '../features/interviews/routes';
@@ -32,6 +33,7 @@ export const router = createBrowserRouter([
       ...dashboardRoutes,
       ...vacancyRoutes,
       ...candidateRoutes,
+      ...examReviewRoutes,
       ...workflowRoutes,
       ...psychometricRoutes,
       ...adminPsychometricRoutes,

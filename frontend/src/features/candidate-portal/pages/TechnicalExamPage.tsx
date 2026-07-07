@@ -96,15 +96,18 @@ export function TechnicalExamPage() {
             {deadlineRef.current != null && <Countdown deadline={deadlineRef.current} onExpire={submitAnswers} />}
           </div>
 
-          {(view.questions ?? []).map((question, index) => (
-            <QuestionRenderer
-              key={index}
-              question={question}
-              index={index}
-              value={answers[index] ?? ''}
-              onChange={(value) => setAnswers((current) => ({ ...current, [index]: value }))}
-            />
-          ))}
+          {(view.questions ?? []).map((question, index) => {
+            const qid = String(question.id ?? index);
+            return (
+              <QuestionRenderer
+                key={qid}
+                question={question}
+                index={index}
+                value={answers[qid] ?? ''}
+                onChange={(value) => setAnswers((current) => ({ ...current, [qid]: value }))}
+              />
+            );
+          })}
 
           <Button className="w-full" loading={submit.isPending} onClick={submitAnswers}>
             Enviar respuestas
