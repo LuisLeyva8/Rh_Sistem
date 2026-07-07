@@ -23,6 +23,12 @@ class MessageTrigger(StrEnum):
     RULE = "rule"
 
 
+class EmailDesign(StrEnum):
+    CLASSIC = "classic"
+    MODERN = "modern"
+    MINIMAL = "minimal"
+
+
 def _enum(enum_cls: type[StrEnum], name: str) -> SAEnum:
     return SAEnum(enum_cls, name=name, values_callable=lambda e: [m.value for m in e])
 
@@ -50,6 +56,11 @@ class MessageTemplate(TimestampMixin, Base):
     # Solo email; whatsapp/sms lo ignoran.
     subject: Mapped[str | None] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
+    design: Mapped[EmailDesign] = mapped_column(
+        _enum(EmailDesign, "email_design"),
+        default=EmailDesign.CLASSIC,
+        server_default="classic",
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 
@@ -82,6 +93,11 @@ class Message(TimestampMixin, Base):
     recipient: Mapped[str] = mapped_column(Text)
     subject: Mapped[str | None] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
+    design: Mapped[EmailDesign] = mapped_column(
+        _enum(EmailDesign, "email_design"),
+        default=EmailDesign.CLASSIC,
+        server_default="classic",
+    )
 
     status: Mapped[MessageStatus] = mapped_column(
         _enum(MessageStatus, "message_status"),

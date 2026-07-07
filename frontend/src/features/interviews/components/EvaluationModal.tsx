@@ -105,12 +105,12 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
   };
 
   return (
-    <Modal open={open} onClose={close} title="Evaluar entrevista">
+    <Modal open={open} onClose={close} title="Evaluar entrevista" maxWidthClassName="max-w-xl">
       <div className="space-y-4">
         <div className="space-y-2">
           <p className="text-sm font-medium text-slate-700">Puntajes por criterio</p>
           {rows.map((row, index) => (
-            <div key={index} className="flex items-end gap-2">
+            <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <div className="flex-1">
                 <TextField
                   label="Criterio"
@@ -121,28 +121,30 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
                   onChange={(event) => setRow(index, { category: event.target.value })}
                 />
               </div>
-              <div className="w-28">
-                <TextField
-                  label={`Puntaje (${MIN_SCORE}-${MAX_SCORE})`}
-                  type="number"
-                  step={1}
-                  min={MIN_SCORE}
-                  max={MAX_SCORE}
-                  inputMode="numeric"
-                  value={row.score}
-                  error={rowErrors[index]!.score}
-                  onChange={(event) => setRow(index, { score: event.target.value })}
-                />
+              <div className="flex items-end gap-2">
+                <div className="w-24 flex-1 sm:w-28 sm:flex-none">
+                  <TextField
+                    label={`Puntaje (${MIN_SCORE}-${MAX_SCORE})`}
+                    type="number"
+                    step={1}
+                    min={MIN_SCORE}
+                    max={MAX_SCORE}
+                    inputMode="numeric"
+                    value={row.score}
+                    error={rowErrors[index]!.score}
+                    onChange={(event) => setRow(index, { score: event.target.value })}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={rows.length <= 1}
+                  onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
+                >
+                  <Trash2 className="h-4 w-4 text-red-500" aria-hidden />
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={rows.length <= 1}
-                onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
-              >
-                <Trash2 className="h-4 w-4 text-red-500" aria-hidden />
-              </Button>
             </div>
           ))}
           <Button

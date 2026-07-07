@@ -119,7 +119,7 @@ export function MessageTemplateListPage() {
         onSubmit={(payload) => {
           if (editing) {
             updateTemplate.mutate(
-              { name: payload.name, channel: payload.channel, subject: payload.subject, body: payload.body },
+              { name: payload.name, channel: payload.channel, subject: payload.subject, body: payload.body, design: payload.design },
               {
                 onSuccess: () => {
                   toast('success', 'Plantilla actualizada');

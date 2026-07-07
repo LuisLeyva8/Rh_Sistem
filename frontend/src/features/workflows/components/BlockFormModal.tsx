@@ -90,7 +90,12 @@ export function BlockFormModal({ open, onClose, onSave, initial }: BlockFormModa
   const configErrors = (errors.config ?? {}) as Record<string, { message?: string } | undefined>;
 
   return (
-    <Modal open={open} onClose={close} title={initial ? 'Editar bloque' : 'Agregar bloque'}>
+    <Modal
+      open={open}
+      onClose={close}
+      title={initial ? 'Editar bloque' : 'Agregar bloque'}
+      maxWidthClassName="max-w-xl"
+    >
       <form onSubmit={save} className="space-y-4" noValidate>
         <TextField label="Nombre" required error={errors.name?.message} {...register('name')} />
         <SelectField

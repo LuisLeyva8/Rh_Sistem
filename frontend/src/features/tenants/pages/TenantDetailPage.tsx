@@ -197,6 +197,8 @@ export function TenantDetailPage() {
               plan_id: values.plan_id,
               status: values.status,
               subscription_expires_at: values.subscription_expires_at,
+              primary_color: values.primary_color,
+              secondary_color: values.secondary_color,
               settings: values.settings,
             },
             {

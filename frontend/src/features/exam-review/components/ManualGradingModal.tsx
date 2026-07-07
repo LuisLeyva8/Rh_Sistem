@@ -75,7 +75,12 @@ export function ManualGradingModal({
   }
 
   return (
-    <Modal open={Boolean(result)} onClose={onClose} title={`Calificar · ${result?.exam_title ?? ''}`}>
+    <Modal
+      open={Boolean(result)}
+      onClose={onClose}
+      title={`Calificar · ${result?.exam_title ?? ''}`}
+      maxWidthClassName="max-w-2xl"
+    >
       <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
         {questions.map((question) => {
           const detail = detailByQuestion.get(question.id);

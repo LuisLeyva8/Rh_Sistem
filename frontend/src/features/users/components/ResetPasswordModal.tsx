@@ -27,8 +27,13 @@ export function ResetPasswordModal({ open, onClose, onSubmit, submitting, user }
   };
 
   return (
-    <Modal open={open} onClose={close} title={`Restablecer contraseña${user ? ` — ${user.full_name}` : ''}`}>
+    <Modal open={open} onClose={close} title="Restablecer contraseña">
       <div className="space-y-4">
+        {user && (
+          <p className="break-words text-sm text-slate-600">
+            Usuario: <span className="font-medium text-slate-800">{user.full_name}</span>
+          </p>
+        )}
         <TextField
           label="Nueva contraseña temporal"
           required

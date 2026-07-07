@@ -6,7 +6,7 @@ import io
 from datetime import timedelta
 from functools import lru_cache
 from typing import Protocol
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import anyio.to_thread
 from minio import Minio
@@ -22,6 +22,8 @@ class StoragePort(Protocol):
     async def presigned_get_url(
         self, key: str, *, filename: str, expires_minutes: int = 15
     ) -> str: ...
+
+    async def public_url(self, key: str) -> str: ...
 
     async def remove_object(self, key: str) -> None: ...
 
@@ -46,6 +48,7 @@ class MinioStorage:
         self._bucket = bucket or settings.s3_documents_bucket
         self._internal = _client(settings.s3_endpoint_url, settings)
         self._public = _client(settings.s3_public_endpoint_url, settings)
+        self._public_endpoint_url = settings.s3_public_endpoint_url
 
     async def put_object(self, key: str, data: bytes, content_type: str) -> None:
         await anyio.to_thread.run_sync(
@@ -79,6 +82,13 @@ class MinioStorage:
             )
         )
 
+    async def public_url(self, key: str) -> str:
+        """URL directa sin firma ni expiración. Solo válida en buckets con
+        política de lectura pública (ver `minio-init` en docker-compose:
+        anonymous download en el bucket de logos) — en un bucket privado
+        esta URL da 403."""
+        return f"{self._public_endpoint_url.rstrip('/')}/{self._bucket}/{quote(key)}"
+
     async def remove_object(self, key: str) -> None:
         await anyio.to_thread.run_sync(lambda: self._internal.remove_object(self._bucket, key))
 
@@ -94,6 +104,12 @@ def _proctoring_storage() -> MinioStorage:
     return MinioStorage(settings, bucket=settings.s3_proctoring_bucket)
 
 
+@lru_cache
+def _logos_storage() -> MinioStorage:
+    settings = get_settings()
+    return MinioStorage(settings, bucket=settings.s3_logos_bucket)
+
+
 def get_storage() -> StoragePort:
     """Dependencia FastAPI; los tests la sobreescriben con un fake."""
     return _default_storage()
@@ -102,3 +118,8 @@ def get_storage() -> StoragePort:
 def get_proctoring_storage() -> StoragePort:
     """Bucket `proctoring-evidence` (evidencias y exámenes escaneados)."""
     return _proctoring_storage()
+
+
+def get_logos_storage() -> StoragePort:
+    """Bucket `tenant-logos`, público: logos embebidos en portal y correos."""
+    return _logos_storage()

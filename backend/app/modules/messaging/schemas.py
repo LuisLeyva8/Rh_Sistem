@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.modules.messaging.models import MessageStatus, MessageTrigger
+from app.modules.messaging.models import EmailDesign, MessageStatus, MessageTrigger
 from app.modules.workflows.blocks import MessageChannel
 
 
@@ -14,6 +14,7 @@ class TemplateCreate(BaseModel):
     channel: MessageChannel = MessageChannel.EMAIL
     subject: str | None = Field(default=None, max_length=500)
     body: str = Field(min_length=1, max_length=20000)
+    design: EmailDesign = EmailDesign.CLASSIC
 
 
 class TemplateUpdate(BaseModel):
@@ -21,6 +22,7 @@ class TemplateUpdate(BaseModel):
     channel: MessageChannel | None = None
     subject: str | None = Field(default=None, max_length=500)
     body: str | None = Field(default=None, min_length=1, max_length=20000)
+    design: EmailDesign | None = None
     is_active: bool | None = None
 
 
@@ -33,6 +35,7 @@ class TemplateRead(BaseModel):
     channel: MessageChannel
     subject: str | None
     body: str
+    design: EmailDesign
     is_active: bool
     created_at: datetime
 
@@ -68,6 +71,7 @@ class MessageRead(BaseModel):
     recipient: str
     subject: str | None
     body: str
+    design: EmailDesign
     status: MessageStatus
     trigger: MessageTrigger
     error: str | None

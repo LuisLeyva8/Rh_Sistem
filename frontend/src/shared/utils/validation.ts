@@ -23,3 +23,11 @@ export function slugError(value: string, label = 'Este campo'): string | undefin
   if (!value) return undefined;
   return SLUG_PATTERN.test(value) ? undefined : `${label} solo puede tener minúsculas, números, "_" y "-"`;
 }
+
+// Espejo de `HEX_COLOR_PATTERN` en el backend (backend/app/modules/tenants/schemas.py).
+export const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+
+export function hexColorError(value: string, label = 'Este campo'): string | undefined {
+  if (!value) return undefined;
+  return HEX_COLOR_PATTERN.test(value) ? undefined : `${label} debe ser un color hex, ej. #4F46E5`;
+}

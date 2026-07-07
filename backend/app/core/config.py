@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     s3_secret_key: str = "minioadmin"
     s3_documents_bucket: str = "documents"
     s3_proctoring_bucket: str = "proctoring-evidence"
+    # Bucket con política pública de lectura: logos de tenant embebidos en
+    # <img> (portal, correos) necesitan URL permanente, no presignada.
+    s3_logos_bucket: str = "tenant-logos"
 
     # IA (Gemini API). Sin API key los jobs de IA fallan con error claro;
     # el resto de la plataforma funciona normal.
@@ -73,6 +76,7 @@ class Settings(BaseSettings):
     # Hardening (Fase 11). Los flags existen para poder apagarlos en la
     # suite de tests; en despliegues reales van encendidos.
     audit_enabled: bool = True
+    audit_log_retention_days: int = 30
     rate_limit_enabled: bool = True
 
     def default_secrets_in_use(self) -> list[str]:

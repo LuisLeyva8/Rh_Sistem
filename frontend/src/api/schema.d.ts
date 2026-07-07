@@ -1966,6 +1966,11 @@ export interface components {
              */
             expires_in_seconds: number;
         };
+        /**
+         * EmailDesign
+         * @enum {string}
+         */
+        EmailDesign: "classic" | "modern" | "minimal";
         /** EvaluationCreate */
         EvaluationCreate: {
             /** Scores */
@@ -2513,6 +2518,7 @@ export interface components {
             subject: string | null;
             /** Body */
             body: string;
+            design: components["schemas"]["EmailDesign"];
             status: components["schemas"]["MessageStatus"];
             trigger: components["schemas"]["MessageTrigger"];
             /** Error */
@@ -3372,6 +3378,10 @@ export interface components {
             legal_name?: string | null;
             /** Logo Url */
             logo_url?: string | null;
+            /** Primary Color */
+            primary_color?: string | null;
+            /** Secondary Color */
+            secondary_color?: string | null;
             /**
              * Plan Id
              * Format: uuid
@@ -3397,6 +3407,10 @@ export interface components {
             legal_name: string | null;
             /** Logo Url */
             logo_url: string | null;
+            /** Primary Color */
+            primary_color: string | null;
+            /** Secondary Color */
+            secondary_color: string | null;
             /**
              * Plan Id
              * Format: uuid
@@ -3428,6 +3442,10 @@ export interface components {
             legal_name?: string | null;
             /** Logo Url */
             logo_url?: string | null;
+            /** Primary Color */
+            primary_color?: string | null;
+            /** Secondary Color */
+            secondary_color?: string | null;
             /** Plan Id */
             plan_id?: string | null;
             status?: components["schemas"]["TenantStatus"] | null;
@@ -3830,6 +3848,8 @@ export interface components {
             subject?: string | null;
             /** Body */
             body: string;
+            /** @default classic */
+            design: components["schemas"]["EmailDesign"];
         };
         /** TemplateRead */
         app__modules__messaging__schemas__TemplateRead: {
@@ -3847,6 +3867,7 @@ export interface components {
             subject: string | null;
             /** Body */
             body: string;
+            design: components["schemas"]["EmailDesign"];
             /** Is Active */
             is_active: boolean;
             /**
@@ -3864,6 +3885,7 @@ export interface components {
             subject?: string | null;
             /** Body */
             body?: string | null;
+            design?: components["schemas"]["EmailDesign"] | null;
             /** Is Active */
             is_active?: boolean | null;
         };

@@ -6,7 +6,7 @@ import { KeyValueEditor } from '../../../shared/components/KeyValueEditor';
 import { Modal } from '../../../shared/components/Modal';
 import { TENANT_STATUS_LABELS } from '../../../shared/utils/labels';
 import { objectFromRows, rowsFromObject, type KeyValueRow } from '../../../shared/utils/keyValueJson';
-import { maxLengthError } from '../../../shared/utils/validation';
+import { HEX_COLOR_PATTERN, hexColorError, maxLengthError } from '../../../shared/utils/validation';
 import { usePlans } from '../../plans/hooks/usePlans';
 import { toOptions } from '../../candidates/types';
 
@@ -19,8 +19,13 @@ export interface TenantFormValues {
   plan_id: string;
   status?: TenantStatus;
   subscription_expires_at: string | null;
+  primary_color: string | null;
+  secondary_color: string | null;
   settings: Record<string, unknown>;
 }
+
+const DEFAULT_PRIMARY_COLOR = '#4F46E5';
+const DEFAULT_SECONDARY_COLOR = '#0EA5E9';
 
 interface TenantFormModalProps {
   open: boolean;
@@ -39,6 +44,8 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
   const [planId, setPlanId] = useState(tenant?.plan_id ?? '');
   const [status, setStatus] = useState<TenantStatus>(tenant?.status ?? 'active');
   const [expiresAt, setExpiresAt] = useState(tenant?.subscription_expires_at ? tenant.subscription_expires_at.slice(0, 10) : '');
+  const [primaryColor, setPrimaryColor] = useState(tenant?.primary_color ?? DEFAULT_PRIMARY_COLOR);
+  const [secondaryColor, setSecondaryColor] = useState(tenant?.secondary_color ?? DEFAULT_SECONDARY_COLOR);
   const [settingsRows, setSettingsRows] = useState<KeyValueRow[]>(rowsFromObject(tenant?.settings));
   const [settingsError, setSettingsError] = useState('');
 
@@ -50,6 +57,8 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
     setPlanId(tenant?.plan_id ?? '');
     setStatus(tenant?.status ?? 'active');
     setExpiresAt(tenant?.subscription_expires_at ? tenant.subscription_expires_at.slice(0, 10) : '');
+    setPrimaryColor(tenant?.primary_color ?? DEFAULT_PRIMARY_COLOR);
+    setSecondaryColor(tenant?.secondary_color ?? DEFAULT_SECONDARY_COLOR);
     setSettingsRows(rowsFromObject(tenant?.settings));
     setSettingsError('');
   }, [open, tenant]);
@@ -61,6 +70,8 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
     setPlanId('');
     setStatus('active');
     setExpiresAt('');
+    setPrimaryColor(DEFAULT_PRIMARY_COLOR);
+    setSecondaryColor(DEFAULT_SECONDARY_COLOR);
     setSettingsRows([]);
     setSettingsError('');
   };
@@ -70,8 +81,11 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
     onClose();
   };
 
+  const primaryColorErr = hexColorError(primaryColor, 'Color primario');
+  const secondaryColorErr = hexColorError(secondaryColor, 'Color secundario');
+
   const save = () => {
-    if (!name.trim() || name.length > MAX_NAME || !planId) return;
+    if (!name.trim() || name.length > MAX_NAME || !planId || primaryColorErr || secondaryColorErr) return;
     const { value: settings, error } = objectFromRows(settingsRows);
     if (error) {
       setSettingsError(error);
@@ -85,6 +99,8 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
         plan_id: planId,
         status: tenant ? status : undefined,
         subscription_expires_at: expiresAt ? `${expiresAt}T00:00:00` : null,
+        primary_color: primaryColor.trim() || null,
+        secondary_color: secondaryColor.trim() || null,
         settings,
       },
       logoFile,
@@ -92,7 +108,12 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
   };
 
   return (
-    <Modal open={open} onClose={close} title={tenant ? 'Editar empresa' : 'Nueva empresa'}>
+    <Modal
+      open={open}
+      onClose={close}
+      title={tenant ? 'Editar empresa' : 'Nueva empresa'}
+      maxWidthClassName="max-w-lg"
+    >
       <div className="space-y-4">
         <TextField
           label="Nombre"
@@ -114,6 +135,42 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
             onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
             className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
           />
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex items-end gap-2">
+            <input
+              type="color"
+              value={HEX_COLOR_PATTERN.test(primaryColor) ? primaryColor : DEFAULT_PRIMARY_COLOR}
+              onChange={(event) => setPrimaryColor(event.target.value)}
+              className="h-9 w-10 shrink-0 cursor-pointer rounded border border-slate-200"
+            />
+            <div className="flex-1">
+              <TextField
+                label="Color primario"
+                placeholder="#4F46E5"
+                value={primaryColor}
+                error={primaryColorErr}
+                onChange={(event) => setPrimaryColor(event.target.value)}
+              />
+            </div>
+          </div>
+          <div className="flex items-end gap-2">
+            <input
+              type="color"
+              value={HEX_COLOR_PATTERN.test(secondaryColor) ? secondaryColor : DEFAULT_SECONDARY_COLOR}
+              onChange={(event) => setSecondaryColor(event.target.value)}
+              className="h-9 w-10 shrink-0 cursor-pointer rounded border border-slate-200"
+            />
+            <div className="flex-1">
+              <TextField
+                label="Color secundario"
+                placeholder="#0EA5E9"
+                value={secondaryColor}
+                error={secondaryColorErr}
+                onChange={(event) => setSecondaryColor(event.target.value)}
+              />
+            </div>
+          </div>
         </div>
         <SelectField
           label="Plan"
@@ -144,7 +201,7 @@ export function TenantFormModal({ open, onClose, onSubmit, submitting, tenant }:
           </Button>
           <Button
             type="button"
-            disabled={!name.trim() || name.length > MAX_NAME || !planId}
+            disabled={!name.trim() || name.length > MAX_NAME || !planId || Boolean(primaryColorErr) || Boolean(secondaryColorErr)}
             loading={submitting}
             onClick={save}
           >

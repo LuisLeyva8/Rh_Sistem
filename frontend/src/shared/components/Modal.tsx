@@ -9,9 +9,18 @@ interface ModalProps {
   children: ReactNode;
   /** Pie del modal, típicamente botones de acción. */
   footer?: ReactNode;
+  /** Ancho máximo del modal (Tailwind max-w-*). Por defecto max-w-md. */
+  maxWidthClassName?: string;
 }
 
-export function Modal({ open, onClose, title, children, footer }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  maxWidthClassName = 'max-w-md',
+}: ModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -32,10 +41,10 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
       aria-label={title}
     >
       <div
-        className="w-full max-w-md rounded-xl bg-white shadow-xl"
+        className={`flex max-h-[90vh] w-full ${maxWidthClassName} flex-col rounded-xl bg-white shadow-xl`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3">
           <h2 className="text-base font-semibold text-slate-800">{title}</h2>
           <button
             onClick={onClose}
@@ -45,9 +54,11 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>
+          <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 px-5 py-3">
+            {footer}
+          </div>
         )}
       </div>
     </div>

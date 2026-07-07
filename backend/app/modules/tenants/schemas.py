@@ -40,10 +40,15 @@ class PlanRead(BaseModel):
     created_at: datetime
 
 
+HEX_COLOR_PATTERN = r"^#[0-9A-Fa-f]{6}$"
+
+
 class TenantCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     legal_name: str | None = None
     logo_url: str | None = None
+    primary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    secondary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
     plan_id: UUID
     subscription_expires_at: datetime | None = None
     settings: dict[str, Any] = Field(default_factory=dict)
@@ -53,6 +58,8 @@ class TenantUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     legal_name: str | None = None
     logo_url: str | None = None
+    primary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    secondary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
     plan_id: UUID | None = None
     status: TenantStatus | None = None
     subscription_expires_at: datetime | None = None
@@ -66,6 +73,8 @@ class TenantRead(BaseModel):
     name: str
     legal_name: str | None
     logo_url: str | None
+    primary_color: str | None
+    secondary_color: str | None
     plan_id: UUID
     status: TenantStatus
     subscription_expires_at: datetime | None

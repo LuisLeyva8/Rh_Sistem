@@ -14,7 +14,6 @@ from app.modules.tenants.schemas import PlanCreate, PlanUpdate, TenantCreate, Te
 
 MAX_LOGO_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_LOGO_CONTENT_TYPES = ["image/png", "image/jpeg"]
-LOGO_URL_EXPIRES_MINUTES = 60 * 24 * 7  # 7 días
 
 
 class TenantService:
@@ -89,7 +88,8 @@ class TenantService:
         content_type: str,
         data: bytes,
     ) -> Tenant:
-        """Sube el logo a MinIO y actualiza `logo_url` con una URL firmada de larga duración."""
+        """Sube el logo al bucket público de logos y actualiza `logo_url` con
+        una URL directa (sin firma, no expira — se reusa en portal y correos)."""
         assert self._storage is not None
         tenant = await self.get_tenant(tenant_id)
         if content_type not in ALLOWED_LOGO_CONTENT_TYPES:
@@ -99,9 +99,7 @@ class TenantService:
         validate_file_signature(content_type, data)
 
         extension = "png" if content_type == "image/png" else "jpg"
-        object_key = f"tenant-logos/{tenant_id}/{uuid4()}.{extension}"
+        object_key = f"{tenant_id}/{uuid4()}.{extension}"
         await self._storage.put_object(object_key, data, content_type)
-        tenant.logo_url = await self._storage.presigned_get_url(
-            object_key, filename=f"logo.{extension}", expires_minutes=LOGO_URL_EXPIRES_MINUTES
-        )
+        tenant.logo_url = await self._storage.public_url(object_key)
         return tenant

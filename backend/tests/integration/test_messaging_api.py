@@ -32,12 +32,26 @@ class FakeSender:
         self._fail = fail_recipients or set()
 
     async def send(
-        self, *, channel: MessageChannel, recipient: str, subject: str | None, body: str
+        self,
+        *,
+        channel: MessageChannel,
+        recipient: str,
+        subject: str | None,
+        body: str,
+        html_body: str | None = None,
+        from_name: str | None = None,
     ) -> None:
         if recipient in self._fail:
             raise ConnectionError("smtp down")
         self.sent.append(
-            {"channel": channel.value, "recipient": recipient, "subject": subject, "body": body}
+            {
+                "channel": channel.value,
+                "recipient": recipient,
+                "subject": subject,
+                "body": body,
+                "html_body": html_body,
+                "from_name": from_name,
+            }
         )
 
 
@@ -71,6 +85,7 @@ async def test_templates_crud_and_manual_send_with_delivery(
         "/api/v1/message-templates", json=WELCOME_TEMPLATE, headers=_auth(env.admin_token)
     )
     assert created.status_code == 201, created.text
+    assert created.json()["design"] == "classic"
     duplicate = await client.post(
         "/api/v1/message-templates", json=WELCOME_TEMPLATE, headers=_auth(env.admin_token)
     )
@@ -115,6 +130,12 @@ async def test_templates_crud_and_manual_send_with_delivery(
     delivered = await _deliver(db_sessionmaker, env, sender)
     assert delivered == 2
     assert len(sender.sent) == 2
+
+    # El enlace mágico se convierte en botón dentro del HTML de marca del tenant.
+    templated = next(m for m in sender.sent if "tu enlace es" in m["body"])
+    assert templated["html_body"] is not None
+    assert 'href="http://localhost:5173/portal/tok123"' in templated["html_body"]
+    assert "RH-Connect" not in templated["html_body"]
 
     expediente = await client.get(
         f"/api/v1/candidates/{candidate_id}/messages", headers=_auth(env.rh_token)

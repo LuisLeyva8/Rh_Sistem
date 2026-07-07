@@ -61,7 +61,12 @@ function ManualExamModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={editExamId ? 'Editar examen manual' : 'Crear examen manual'}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={editExamId ? 'Editar examen manual' : 'Crear examen manual'}
+      maxWidthClassName="max-w-2xl"
+    >
       <div className="max-h-[75vh] overflow-y-auto">
         {open && (
           <ManualExamForm

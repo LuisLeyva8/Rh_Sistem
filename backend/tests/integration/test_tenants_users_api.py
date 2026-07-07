@@ -3,7 +3,7 @@ from typing import Any
 from httpx import AsyncClient
 
 from tests.conftest import TokenFactory
-from tests.integration.conftest import FakeIdentityAdmin
+from tests.integration.conftest import FakeIdentityAdmin, FakeStorage
 
 
 def _auth(token: str) -> dict[str, str]:
@@ -275,3 +275,28 @@ async def test_tenant_admin_and_super_admin_can_reactivate_user_tenant_admin_dea
     )
     assert super_admin_reactivation.status_code == 200
     assert super_admin_reactivation.json()["status"] == "active"
+
+
+async def test_tenant_logo_upload_returns_permanent_public_url(
+    client: AsyncClient,
+    make_token: TokenFactory,
+    fake_storage: FakeStorage,
+) -> None:
+    """El logo se embebe en <img> (UI y correos) y se reusa por semanas: la
+    URL debe ser pública y permanente, no una firma que expira."""
+    super_token = make_token(roles=["super_admin"])
+    tenant = await _create_plan_and_tenant(client, super_token)
+
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+    response = await client.post(
+        f"/api/v1/admin/tenants/{tenant['id']}/logo",
+        files={"file": ("logo.png", png_bytes, "image/png")},
+        headers=_auth(super_token),
+    )
+    assert response.status_code == 200, response.text
+    logo_url = response.json()["logo_url"]
+    assert logo_url == await fake_storage.public_url(
+        [k for k in fake_storage.objects][0]
+    )
+    assert "?" not in logo_url
+    assert len(fake_storage.objects) == 1

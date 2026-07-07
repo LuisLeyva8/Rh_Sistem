@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.keycloak_admin import get_keycloak_admin
 from app.core.security.dependencies import CurrentTenantId
-from app.core.storage import get_proctoring_storage, get_storage
+from app.core.storage import get_logos_storage, get_proctoring_storage, get_storage
 from app.db.base import Base
 from app.db.session import get_platform_session, get_tenant_scoped_session
 
@@ -155,8 +155,13 @@ class FakeStorage:
     async def get_object(self, key: str) -> bytes:
         return self.objects[key][0]
 
-    async def presigned_get_url(self, key: str, *, filename: str) -> str:
+    async def presigned_get_url(
+        self, key: str, *, filename: str, expires_minutes: int = 15
+    ) -> str:
         return f"http://fake-storage/{key}?filename={filename}"
+
+    async def public_url(self, key: str) -> str:
+        return f"http://fake-storage-public/{key}"
 
     async def remove_object(self, key: str) -> None:
         self.objects.pop(key, None)
@@ -239,6 +244,7 @@ def extra_overrides(
         get_keycloak_admin: lambda: fake_identity,
         get_storage: lambda: fake_storage,
         get_proctoring_storage: lambda: fake_storage,
+        get_logos_storage: lambda: fake_storage,
         get_job_queue: lambda: fake_queue,
     }
 

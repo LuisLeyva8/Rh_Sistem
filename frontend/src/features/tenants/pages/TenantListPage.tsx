@@ -88,6 +88,8 @@ export function TenantListPage() {
               name: values.name,
               legal_name: values.legal_name,
               logo_url: null,
+              primary_color: values.primary_color,
+              secondary_color: values.secondary_color,
               plan_id: values.plan_id,
               subscription_expires_at: values.subscription_expires_at,
               settings: values.settings,

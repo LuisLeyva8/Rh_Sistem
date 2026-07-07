@@ -32,7 +32,12 @@ function PsychometricAnswersModal({ result, onClose }: { result: ResultRead | nu
   const answers = (result?.answers ?? {}) as Record<string, string>;
 
   return (
-    <Modal open={Boolean(result)} onClose={onClose} title={`Respuestas · ${result?.test_name ?? ''}`}>
+    <Modal
+      open={Boolean(result)}
+      onClose={onClose}
+      title={`Respuestas · ${result?.test_name ?? ''}`}
+      maxWidthClassName="max-w-xl"
+    >
       <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
         {questions.map((question) => {
           const chosen = question.options.find((option) => option.value === answers[String(question.id)]);
@@ -85,7 +90,12 @@ function ExamAnswersModal({ result, onClose }: { result: ExamResultRead | null; 
   );
 
   return (
-    <Modal open={Boolean(result)} onClose={onClose} title={`Respuestas · ${result?.exam_title ?? ''}`}>
+    <Modal
+      open={Boolean(result)}
+      onClose={onClose}
+      title={`Respuestas · ${result?.exam_title ?? ''}`}
+      maxWidthClassName="max-w-2xl"
+    >
       <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
         {questions.map((question) => {
           const detail = detailByQuestion.get(question.id);

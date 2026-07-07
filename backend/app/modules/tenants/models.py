@@ -41,6 +41,8 @@ class Tenant(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(Text, unique=True)
     legal_name: Mapped[str | None] = mapped_column(Text)
     logo_url: Mapped[str | None] = mapped_column(Text)
+    primary_color: Mapped[str | None] = mapped_column(Text)
+    secondary_color: Mapped[str | None] = mapped_column(Text)
     plan_id: Mapped[UUID] = mapped_column(ForeignKey("subscription_plan.id", ondelete="RESTRICT"))
     status: Mapped[TenantStatus] = mapped_column(
         SAEnum(TenantStatus, name="tenant_status", values_callable=lambda e: [m.value for m in e]),

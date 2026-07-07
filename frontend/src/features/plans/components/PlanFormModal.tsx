@@ -79,7 +79,12 @@ export function PlanFormModal({ open, onClose, onSubmit, submitting, plan }: Pla
   };
 
   return (
-    <Modal open={open} onClose={close} title={plan ? 'Editar plan' : 'Nuevo plan'}>
+    <Modal
+      open={open}
+      onClose={close}
+      title={plan ? 'Editar plan' : 'Nuevo plan'}
+      maxWidthClassName="max-w-lg"
+    >
       <div className="space-y-4">
         <TextField
           label="Nombre"

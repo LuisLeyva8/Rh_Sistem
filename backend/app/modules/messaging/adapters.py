@@ -19,7 +19,14 @@ logger = structlog.get_logger(__name__)
 
 class MessageSenderPort(Protocol):
     async def send(
-        self, *, channel: MessageChannel, recipient: str, subject: str | None, body: str
+        self,
+        *,
+        channel: MessageChannel,
+        recipient: str,
+        subject: str | None,
+        body: str,
+        html_body: str | None = None,
+        from_name: str | None = None,
     ) -> None: ...
 
 
@@ -27,7 +34,14 @@ class LoggingMessageSender:
     """Adapter de desarrollo/fallback: 'entrega' escribiendo al log."""
 
     async def send(
-        self, *, channel: MessageChannel, recipient: str, subject: str | None, body: str
+        self,
+        *,
+        channel: MessageChannel,
+        recipient: str,
+        subject: str | None,
+        body: str,
+        html_body: str | None = None,
+        from_name: str | None = None,
     ) -> None:
         logger.info(
             "message_delivered_log_only",
@@ -35,6 +49,8 @@ class LoggingMessageSender:
             recipient=recipient,
             subject=subject,
             body_length=len(body),
+            html=html_body is not None,
+            from_name=from_name,
         )
 
 
@@ -54,7 +70,14 @@ class SmtpMessageSender:
         self._fallback = LoggingMessageSender()
 
     async def send(
-        self, *, channel: MessageChannel, recipient: str, subject: str | None, body: str
+        self,
+        *,
+        channel: MessageChannel,
+        recipient: str,
+        subject: str | None,
+        body: str,
+        html_body: str | None = None,
+        from_name: str | None = None,
     ) -> None:
         if channel != MessageChannel.EMAIL:
             await self._fallback.send(
@@ -62,11 +85,14 @@ class SmtpMessageSender:
             )
             return
 
+        display_name = from_name or self._from_name
         message = EmailMessage()
-        message["From"] = f"{self._from_name} <{self._from_email}>"
+        message["From"] = f"{display_name} <{self._from_email}>"
         message["To"] = recipient
-        message["Subject"] = subject or "RH-Connect"
+        message["Subject"] = subject or display_name
         message.set_content(body)
+        if html_body:
+            message.add_alternative(html_body, subtype="html")
 
         # 465 = TLS implícito desde la conexión (aiosmtplib: use_tls); otros
         # puertos (ej. 587) negocian TLS después del saludo (start_tls). Con

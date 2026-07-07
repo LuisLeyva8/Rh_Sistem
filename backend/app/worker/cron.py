@@ -5,16 +5,20 @@
   cada tenant contra sus candidatos activos.
 - `deliver_queued_messages` (cada minuto): entrega el outbox de mensajería
   vía el puerto de envío.
+- `purge_audit_log` (diaria): borra filas de `audit_log` más viejas que
+  `settings.audit_log_retention_days`.
 
 Cada tenant se procesa en su propia transacción con el GUC
 `app.current_tenant` (RLS), igual que un request.
 """
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
 import structlog
 from sqlalchemy import select, text
 
+from app.core.config import get_settings
 from app.db.session import get_sessionmaker
 from app.modules.messaging.adapters import get_message_sender
 from app.modules.messaging.delivery import deliver_queued
@@ -84,3 +88,24 @@ async def deliver_queued_messages(ctx: dict[str, Any]) -> int:
         except Exception:  # noqa: BLE001 - un tenant con error no frena a los demás
             logger.exception("outbox_tenant_failed", tenant_id=str(tenant_id))
     return total
+
+
+async def purge_audit_log(ctx: dict[str, Any]) -> int:
+    """Borra entradas de audit_log con más de `audit_log_retention_days`.
+
+    Cruza todos los tenants en una sola sentencia (append-only, sin lógica
+    de negocio por tenant) bajo `app.bypass_rls`, el único GUC que la
+    política DELETE de la tabla acepta.
+    """
+    retention_days = get_settings().audit_log_retention_days
+    async with get_sessionmaker()() as session, session.begin():
+        await session.execute(text("SELECT set_config('app.bypass_rls', 'on', true)"))
+        result = await session.execute(
+            text(
+                "DELETE FROM audit_log WHERE created_at < now() - :retention * interval '1 day'"
+            ),
+            {"retention": retention_days},
+        )
+        deleted = result.rowcount or 0
+    logger.info("audit_log_purged", deleted=deleted, retention_days=retention_days)
+    return deleted

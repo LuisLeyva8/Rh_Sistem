@@ -118,6 +118,7 @@ export type Recommendation = Schemas['Recommendation'];
 export type MessageTemplateRead = Schemas['app__modules__messaging__schemas__TemplateRead'];
 export type MessageTemplateCreate = Schemas['app__modules__messaging__schemas__TemplateCreate'];
 export type MessageTemplateUpdate = Schemas['app__modules__messaging__schemas__TemplateUpdate'];
+export type EmailDesign = Schemas['EmailDesign'];
 
 export type RuleRead = Schemas['RuleRead'];
 export type RuleCreate = Schemas['RuleCreate'];

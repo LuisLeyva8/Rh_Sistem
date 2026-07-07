@@ -7,7 +7,7 @@ from app.core.keycloak_admin import KeycloakAdminClient, get_keycloak_admin
 from app.core.pagination import Page, PageParams
 from app.core.security.dependencies import require_role
 from app.core.security.keycloak import Role
-from app.core.storage import StoragePort, get_storage
+from app.core.storage import StoragePort, get_logos_storage
 from app.db.session import PlatformSession
 from app.modules.tenants.repository import PlanRepository, TenantRepository
 from app.modules.tenants.schemas import (
@@ -34,7 +34,7 @@ PageQuery = Annotated[PageParams, Query()]
 
 def _tenant_service(
     session: PlatformSession,
-    storage: Annotated[StoragePort, Depends(get_storage)],
+    storage: Annotated[StoragePort, Depends(get_logos_storage)],
 ) -> TenantService:
     return TenantService(TenantRepository(session), PlanRepository(session), storage)
 

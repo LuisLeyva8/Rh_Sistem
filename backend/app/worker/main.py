@@ -15,7 +15,7 @@ from app.modules.ai.tasks import (
     grade_exam_result,
     ocr_exam_scan,
 )
-from app.worker.cron import deliver_queued_messages, evaluate_schedule_rules
+from app.worker.cron import deliver_queued_messages, evaluate_schedule_rules, purge_audit_log
 
 logger = structlog.get_logger(__name__)
 
@@ -54,6 +54,8 @@ class WorkerSettings:
         cron(evaluate_schedule_rules, minute=0),
         # Outbox de mensajería (Fase 8): entrega cada minuto.
         cron(deliver_queued_messages, second=0),
+        # Retención de bitácora (Fase 11): purga diaria a las 03:00.
+        cron(purge_audit_log, hour=3, minute=0),
     ]
     on_startup = startup
     on_shutdown = shutdown

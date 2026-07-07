@@ -43,8 +43,8 @@ export function KeyValueEditor({ label, rows, onChange, error }: KeyValueEditorP
       ) : (
         <div className="space-y-2">
           {rows.map((row) => (
-            <div key={row.id} className="flex items-start gap-2">
-              <div className="w-1/3">
+            <div key={row.id} className="flex flex-col gap-2 sm:flex-row sm:items-start">
+              <div className="min-w-0 sm:w-1/3">
                 <input
                   aria-label="Clave"
                   placeholder="clave"
@@ -53,7 +53,7 @@ export function KeyValueEditor({ label, rows, onChange, error }: KeyValueEditorP
                   onChange={(event) => update(row.id, { key: event.target.value })}
                 />
               </div>
-              <div className="w-28 shrink-0">
+              <div className="w-full sm:w-28 sm:shrink-0">
                 <select
                   aria-label="Tipo"
                   className={CONTROL_CLASSES}

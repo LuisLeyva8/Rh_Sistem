@@ -23,7 +23,7 @@ from app.modules.messaging.exceptions import (
     MessageTemplateNotFoundError,
     NoRecipientError,
 )
-from app.modules.messaging.models import Message, MessageTemplate, MessageTrigger
+from app.modules.messaging.models import EmailDesign, Message, MessageTemplate, MessageTrigger
 from app.modules.messaging.repository import MessageRepository, MessageTemplateRepository
 from app.modules.messaging.schemas import SendMessageRequest, TemplateCreate, TemplateUpdate
 from app.modules.users.models import AppUser
@@ -123,6 +123,7 @@ class MessageService:
                 recipient=recipient,
                 subject=render(template.subject, rendered_vars) if template.subject else None,
                 body=render(template.body, rendered_vars),
+                design=template.design,
                 trigger=trigger,
             )
         )
@@ -252,6 +253,7 @@ class MessageService:
                 recipient=recipient,
                 subject=render(data.subject, rendered_vars) if data.subject else None,
                 body=render(data.body, rendered_vars),
+                design=EmailDesign.CLASSIC,
                 trigger=MessageTrigger.MANUAL,
             )
         )
