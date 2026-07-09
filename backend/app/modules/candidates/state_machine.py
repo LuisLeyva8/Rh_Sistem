@@ -6,7 +6,10 @@ adicionalmente según el flujo configurado por vacante):
   etapas: no toda vacante aplica examen técnico, por ejemplo).
 - REJECTED es alcanzable desde cualquier estado activo.
 - HIRED solo desde JOB_OFFER.
-- HIRED y REJECTED son terminales: no admiten más transiciones.
+- HIRED es terminal: no admite más transiciones.
+- REJECTED se puede reabrir hacia cualquier estado del embudo (permite
+  corregir un rechazo por error); para llegar a HIRED debe repasar por
+  JOB_OFFER igual que cualquier otro candidato.
 """
 from app.modules.candidates.exceptions import InvalidStateTransitionError
 from app.modules.candidates.models import CandidateState
@@ -22,19 +25,17 @@ FUNNEL_ORDER: tuple[CandidateState, ...] = (
     CandidateState.JOB_OFFER,
 )
 
-TERMINAL_STATES: frozenset[CandidateState] = frozenset(
-    {CandidateState.HIRED, CandidateState.REJECTED}
-)
+TERMINAL_STATES: frozenset[CandidateState] = frozenset({CandidateState.HIRED})
 
 _FUNNEL_INDEX = {state: index for index, state in enumerate(FUNNEL_ORDER)}
 
 
 def validate_transition(from_state: CandidateState, to_state: CandidateState) -> None:
     """Lanza InvalidStateTransitionError si la transición no está permitida."""
-    if from_state in TERMINAL_STATES:
-        raise InvalidStateTransitionError(from_state, to_state, "terminal state reached")
     if to_state == from_state:
         raise InvalidStateTransitionError(from_state, to_state, "already in that state")
+    if from_state in TERMINAL_STATES:
+        raise InvalidStateTransitionError(from_state, to_state, "terminal state reached")
     if to_state == CandidateState.REJECTED:
         return
     if to_state == CandidateState.HIRED:
@@ -42,6 +43,8 @@ def validate_transition(from_state: CandidateState, to_state: CandidateState) ->
             raise InvalidStateTransitionError(
                 from_state, to_state, "hiring requires an accepted job offer"
             )
+        return
+    if from_state == CandidateState.REJECTED:
         return
     if _FUNNEL_INDEX[to_state] < _FUNNEL_INDEX[from_state]:
         raise InvalidStateTransitionError(from_state, to_state, "backward moves not allowed")

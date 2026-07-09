@@ -94,6 +94,42 @@ async def test_tenant_admin_creates_rh_user_and_lists_it(
     assert body["items"][0]["email"] == "reclutador@acme.com"
 
 
+async def test_rh_can_list_interviewer_options_but_not_full_user_list(
+    client: AsyncClient, make_token: TokenFactory, fake_identity: FakeIdentityAdmin
+) -> None:
+    super_token = make_token(roles=["super_admin"])
+    tenant = await _create_plan_and_tenant(client, super_token)
+    admin_token = make_token(roles=["tenant_admin"], tenant_id=tenant["id"])
+    rh_token = make_token(roles=["rh"], tenant_id=tenant["id"])
+
+    for email, role in (
+        ("rh2@acme.com", "rh"),
+        ("ivan@acme.com", "interviewer"),
+    ):
+        created = await client.post(
+            "/api/v1/users",
+            json={
+                "email": email,
+                "full_name": "Persona Prueba",
+                "role": role,
+                "temporary_password": "Secret123!",
+            },
+            headers=_auth(admin_token),
+        )
+        assert created.status_code == 201, created.text
+
+    # RH no puede listar el CRUD completo de usuarios (solo tenant_admin).
+    full_list = await client.get("/api/v1/users", headers=_auth(rh_token))
+    assert full_list.status_code == 403
+
+    # Pero sí el selector de entrevistadores (RH + interviewer, sin datos sensibles).
+    options = await client.get("/api/v1/users/interviewers", headers=_auth(rh_token))
+    assert options.status_code == 200
+    roles = {item["role"] for item in options.json()}
+    assert roles == {"rh", "interviewer"}
+    assert "email" not in options.json()[0]
+
+
 async def test_tenant_isolation_in_user_listing(
     client: AsyncClient, make_token: TokenFactory
 ) -> None:
@@ -173,6 +209,37 @@ async def test_deactivate_user_disables_in_keycloak(
     assert response.status_code == 200
     assert response.json()["status"] == "inactive"
     assert (keycloak_id, False) in fake_identity.enabled_calls
+
+
+async def test_tenant_admin_cannot_deactivate_self(
+    client: AsyncClient, make_token: TokenFactory, fake_identity: FakeIdentityAdmin
+) -> None:
+    super_token = make_token(roles=["super_admin"])
+    tenant = await _create_plan_and_tenant(client, super_token)
+
+    created_admin = await client.post(
+        f"/api/v1/admin/tenants/{tenant['id']}/admins",
+        json={
+            "email": "self@acme.com",
+            "full_name": "Self Admin",
+            "temporary_password": "Secret123!",
+        },
+        headers=_auth(super_token),
+    )
+    assert created_admin.status_code == 201, created_admin.text
+    tenant_admin_id = created_admin.json()["id"]
+    tenant_admin_keycloak_sub = fake_identity.created[-1]["id"]
+    self_token = make_token(
+        roles=["tenant_admin"], tenant_id=tenant["id"], sub=tenant_admin_keycloak_sub
+    )
+
+    response = await client.delete(
+        f"/api/v1/users/{tenant_admin_id}", headers=_auth(self_token)
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    assert "own account" in response.json()["error"]["message"]
 
 
 async def test_tenant_admin_cannot_manage_other_tenant_admins(

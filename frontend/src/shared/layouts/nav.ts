@@ -42,7 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Revisión manual', path: '/exam-review', icon: ClipboardCheck, roles: ['tenant_admin', 'rh'] },
   { label: 'Workflows', path: '/workflows', icon: Workflow, roles: ['tenant_admin'] },
   { label: 'Biblioteca Psicométrica', path: '/psychometrics', icon: Library, roles: ['tenant_admin'] },
-  { label: 'Mis Entrevistas', path: '/my-interviews', icon: CalendarClock, roles: ['interviewer'] },
+  { label: 'Mis Entrevistas', path: '/my-interviews', icon: CalendarClock, roles: ['interviewer', 'rh'] },
   { label: 'Mensajería', path: '/messaging', icon: MessagesSquare, roles: ['tenant_admin'] },
   { label: 'Reglas', path: '/rules', icon: Settings2, roles: ['tenant_admin'] },
   { label: 'Reportes', path: '/reports', icon: FileSearch, roles: ['tenant_admin', 'rh'] },

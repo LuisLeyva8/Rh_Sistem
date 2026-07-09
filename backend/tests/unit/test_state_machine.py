@@ -34,7 +34,16 @@ def test_hire_only_from_job_offer() -> None:
         validate_transition(CandidateState.HR_INTERVIEW, CandidateState.HIRED)
 
 
-def test_terminal_states_are_final() -> None:
-    for terminal in (CandidateState.HIRED, CandidateState.REJECTED):
-        with pytest.raises(InvalidStateTransitionError):
-            validate_transition(terminal, CandidateState.INVITED)
+def test_hired_is_final() -> None:
+    with pytest.raises(InvalidStateTransitionError):
+        validate_transition(CandidateState.HIRED, CandidateState.INVITED)
+
+
+def test_rejected_can_be_reopened_to_any_funnel_state() -> None:
+    validate_transition(CandidateState.REJECTED, CandidateState.NEW)
+    validate_transition(CandidateState.REJECTED, CandidateState.TECHNICAL_INTERVIEW)
+
+
+def test_rejected_cannot_go_directly_to_hired() -> None:
+    with pytest.raises(InvalidStateTransitionError):
+        validate_transition(CandidateState.REJECTED, CandidateState.HIRED)

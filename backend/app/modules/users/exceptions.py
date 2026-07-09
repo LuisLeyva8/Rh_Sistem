@@ -1,4 +1,4 @@
-from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError
 
 
 class UserNotFoundError(NotFoundError):
@@ -14,3 +14,13 @@ class EmailAlreadyExistsError(ConflictError):
 class CannotManageUserError(ForbiddenError):
     def __init__(self) -> None:
         super().__init__("Cannot manage a user with that role")
+
+
+class CannotDeactivateSelfError(ForbiddenError):
+    def __init__(self) -> None:
+        super().__init__("Cannot deactivate your own account")
+
+
+class InvalidCredentialsError(UnauthorizedError):
+    def __init__(self) -> None:
+        super().__init__("Current password is incorrect")

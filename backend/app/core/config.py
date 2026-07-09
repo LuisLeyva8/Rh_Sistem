@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # usuarios vía Keycloak Admin API.
     keycloak_admin_client_id: str = "rh-connect-api"
     keycloak_admin_client_secret: str = "dev-api-secret"
+    # Client público (ROPC) usado por el frontend para login; el backend lo
+    # reutiliza para verificar la contraseña actual en el cambio de contraseña.
+    keycloak_public_client_id: str = "rh-connect-web"
 
     # Storage S3/MinIO. El endpoint interno lo usa el backend (red docker);
     # el público firma URLs presignadas que abre el navegador del usuario.

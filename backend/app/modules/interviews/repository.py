@@ -53,6 +53,30 @@ class InterviewRepository:
         )
         return list(result)
 
+    async def exists_for_candidate_and_interviewer(
+        self, tenant_id: UUID, candidate_id: UUID, interviewer_id: UUID
+    ) -> bool:
+        result = await self._session.scalars(
+            select(Interview.id).where(
+                Interview.candidate_id == candidate_id,
+                Interview.interviewer_id == interviewer_id,
+                Interview.tenant_id == tenant_id,
+            )
+        )
+        return result.first() is not None
+
+    async def exists_for_vacancy_and_interviewer(
+        self, tenant_id: UUID, vacancy_id: UUID, interviewer_id: UUID
+    ) -> bool:
+        result = await self._session.scalars(
+            select(Interview.id).where(
+                Interview.vacancy_id == vacancy_id,
+                Interview.interviewer_id == interviewer_id,
+                Interview.tenant_id == tenant_id,
+            )
+        )
+        return result.first() is not None
+
 
 class EvaluationRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -88,3 +112,15 @@ class EvaluationRepository:
             )
         )
         return result.first() is not None
+
+    async def get_by_evaluator(
+        self, tenant_id: UUID, interview_id: UUID, evaluator_id: UUID
+    ) -> InterviewEvaluation | None:
+        result = await self._session.scalars(
+            select(InterviewEvaluation).where(
+                InterviewEvaluation.interview_id == interview_id,
+                InterviewEvaluation.evaluator_id == evaluator_id,
+                InterviewEvaluation.tenant_id == tenant_id,
+            )
+        )
+        return result.first()

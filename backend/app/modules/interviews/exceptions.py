@@ -26,3 +26,8 @@ class InterviewNotEvaluableError(ConflictError):
 class EvaluationExistsError(ConflictError):
     def __init__(self) -> None:
         super().__init__("This evaluator already submitted an evaluation for the interview")
+
+
+class EvaluationNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("This evaluator has not submitted an evaluation for the interview yet")

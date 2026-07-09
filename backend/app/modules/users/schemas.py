@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from app.core.security.keycloak import Role
+from app.core.security.keycloak import AuthenticatedUser, Role
 from app.modules.users.models import UserStatus
 
 
@@ -61,4 +61,27 @@ class UserRead(BaseModel):
     status: UserStatus
     permissions: dict[str, Any] | None
     deactivated_by: Role | None
+    must_change_password: bool
     created_at: datetime
+
+
+class InterviewerOption(BaseModel):
+    """Vista mínima para el selector de entrevistador (RH no ve el listado
+    completo de usuarios, solo id/nombre/rol de quienes pueden entrevistar)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    full_name: str
+    role: Role
+
+
+class MeRead(AuthenticatedUser):
+    """Identidad del token + estado de negocio (perfil `app_user`)."""
+
+    must_change_password: bool = False
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)

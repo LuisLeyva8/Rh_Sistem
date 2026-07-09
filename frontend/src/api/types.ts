@@ -25,6 +25,13 @@ export type UserUpdate = Schemas['UserUpdate'];
 export type UserStatus = Schemas['UserStatus'];
 export type PasswordReset = Schemas['PasswordReset'];
 export type Role = Schemas['Role'];
+/** No generado del OpenAPI estático (`gen:api` lee un doc manual): endpoint
+ * nuevo `/api/v1/users/interviewers`, tipado a mano hasta la próxima regen. */
+export interface InterviewerOption {
+  id: string;
+  full_name: string;
+  role: Role;
+}
 
 export type PlanRead = Schemas['PlanRead'];
 export type PlanCreate = Schemas['PlanCreate'];
@@ -114,6 +121,23 @@ export type ExecutionMode = Schemas['ExecutionMode'];
 export type EvaluationCreate = Schemas['EvaluationCreate'];
 export type EvaluationRead = Schemas['EvaluationRead'];
 export type Recommendation = Schemas['Recommendation'];
+/** No generado del OpenAPI estático: endpoint nuevo
+ * `/api/v1/candidates/{id}/interview-evaluations`, tipado a mano hasta la
+ * próxima regen. */
+export interface CandidateInterviewEvaluationRead {
+  id: string;
+  interview_id: string;
+  interview_kind: InterviewKind;
+  interview_scheduled_at: string;
+  evaluator_id: string;
+  scores: Record<string, number>;
+  overall_score: string;
+  recommendation: Recommendation;
+  strengths: string | null;
+  weaknesses: string | null;
+  comments: string | null;
+  created_at: string;
+}
 
 export type MessageTemplateRead = Schemas['app__modules__messaging__schemas__TemplateRead'];
 export type MessageTemplateCreate = Schemas['app__modules__messaging__schemas__TemplateCreate'];

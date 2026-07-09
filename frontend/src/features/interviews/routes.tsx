@@ -6,7 +6,7 @@ export const interviewRoutes: RouteObject[] = [
   {
     path: 'my-interviews',
     element: (
-      <RequireRole roles={['interviewer']}>
+      <RequireRole roles={['interviewer', 'rh']}>
         <MyInterviewsPage />
       </RequireRole>
     ),

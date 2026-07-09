@@ -2,23 +2,41 @@ import { QueryClientProvider, QueryClient } from '@tanstack/react-query';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
+import { api } from './api/client';
 import { portalRouter } from './app/portalRouter';
 import { router } from './app/router';
 import { Providers } from './app/providers';
+import { ChangePasswordPage } from './auth/ChangePasswordPage';
 import { initKeycloak } from './auth/keycloak';
 import { LoginPage } from './auth/LoginPage';
 import { ToastProvider } from './shared/components/Toast';
 import './index.css';
 
-type Status = 'loading' | 'authenticated' | 'unauthenticated' | 'error';
+type Status = 'loading' | 'authenticated' | 'unauthenticated' | 'must-change-password' | 'error';
 
 /** App interna: muestra login propio si no hay sesión, sin redirigir a Keycloak. */
 function InternalApp() {
   const [status, setStatus] = useState<Status>('loading');
 
+  // Tras login, se consulta /me para saber si el perfil quedó marcado con
+  // must_change_password (reset de contraseña por un admin). Si /me falla
+  // por un error transitorio, se deja pasar (fail-open) en vez de bloquear
+  // el acceso por completo.
+  async function afterLogin() {
+    try {
+      const { data } = await api.get<{ must_change_password: boolean }>('/api/v1/me');
+      setStatus(data.must_change_password ? 'must-change-password' : 'authenticated');
+    } catch {
+      setStatus('authenticated');
+    }
+  }
+
   useEffect(() => {
     initKeycloak()
-      .then((authenticated) => setStatus(authenticated ? 'authenticated' : 'unauthenticated'))
+      .then((authenticated) => {
+        if (authenticated) return afterLogin();
+        setStatus('unauthenticated');
+      })
       .catch((error: unknown) => {
         console.error('Error inicializando Keycloak', error);
         setStatus('error');
@@ -37,7 +55,11 @@ function InternalApp() {
   }
 
   if (status === 'unauthenticated') {
-    return <LoginPage onSuccess={() => setStatus('authenticated')} />;
+    return <LoginPage onSuccess={() => void afterLogin()} />;
+  }
+
+  if (status === 'must-change-password') {
+    return <ChangePasswordPage onSuccess={() => setStatus('authenticated')} />;
   }
 
   return (

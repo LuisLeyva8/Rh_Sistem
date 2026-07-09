@@ -34,8 +34,14 @@ def apply_forward_transition(
     comment: str,
 ) -> bool:
     """Devuelve True si transicionó; False si se omitió (sin objetivo, etapa
-    ya alcanzada o estado terminal)."""
-    if target is None or candidate.state in TERMINAL_STATES or candidate.state == target:
+    ya alcanzada o estado terminal). REJECTED también se omite aquí: solo
+    la transición manual del RH puede reabrir a un candidato rechazado."""
+    if (
+        target is None
+        or candidate.state in TERMINAL_STATES
+        or candidate.state == CandidateState.REJECTED
+        or candidate.state == target
+    ):
         return False
     if target in _FUNNEL_INDEX and _FUNNEL_INDEX[target] <= _FUNNEL_INDEX[candidate.state]:
         return False

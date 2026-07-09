@@ -10,6 +10,7 @@ import { useToast } from '../../../../shared/components/Toast';
 import {
   BLOCK_TYPE_LABELS,
   CANDIDATE_STATE_LABELS,
+  RECOMMENDATION_LABELS,
   STATE_TRIGGER_LABELS,
   WORKFLOW_STEP_STATUS_LABELS,
   formatDateTime,
@@ -17,6 +18,7 @@ import {
 import {
   useAddCandidateNote,
   useCandidateHistory,
+  useCandidateInterviewEvaluations,
   useCandidateNotes,
   useTransitionCandidate,
 } from '../../hooks/useCandidates';
@@ -25,7 +27,7 @@ import {
   useCandidateWorkflow,
   useSkipCandidateWorkflowStep,
 } from '../../hooks/useCandidateWorkflow';
-import { toOptions } from '../../types';
+import { INTERVIEW_KIND_LABELS, toOptions } from '../../types';
 
 const STEP_STATUS_TONES: Record<StepRead['status'], BadgeTone> = {
   pending: 'slate',
@@ -182,6 +184,68 @@ function HistorySection({ candidateId }: { candidateId: string }) {
   );
 }
 
+const RECOMMENDATION_TONES: Record<string, BadgeTone> = {
+  strong_yes: 'green',
+  yes: 'green',
+  neutral: 'slate',
+  no: 'red',
+  strong_no: 'red',
+};
+
+function InterviewEvaluationsSection({ candidateId }: { candidateId: string }) {
+  const { data: evaluations, isLoading } = useCandidateInterviewEvaluations(candidateId);
+
+  if (isLoading) return <Skeleton className="h-24 w-full" />;
+  if (!evaluations || evaluations.length === 0) {
+    return <p className="text-sm text-slate-500">Sin evaluaciones de entrevista aún.</p>;
+  }
+
+  return (
+    <ul className="space-y-3">
+      {evaluations.map((evaluation) => (
+        <li key={evaluation.id} className="rounded-md border border-slate-200 bg-white p-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium text-slate-800">
+              {INTERVIEW_KIND_LABELS[evaluation.interview_kind]} · {formatDateTime(evaluation.interview_scheduled_at)}
+            </p>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500">Puntaje general: {evaluation.overall_score}</span>
+              <Badge tone={RECOMMENDATION_TONES[evaluation.recommendation] ?? 'slate'}>
+                {RECOMMENDATION_LABELS[evaluation.recommendation]}
+              </Badge>
+            </div>
+          </div>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {Object.entries(evaluation.scores).map(([category, score]) => (
+              <li key={category} className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                {category}: {score}/5
+              </li>
+            ))}
+          </ul>
+          {evaluation.strengths && (
+            <p className="mt-2 text-xs text-slate-600">
+              <span className="font-medium">Fortalezas: </span>
+              {evaluation.strengths}
+            </p>
+          )}
+          {evaluation.weaknesses && (
+            <p className="mt-1 text-xs text-slate-600">
+              <span className="font-medium">Áreas de oportunidad: </span>
+              {evaluation.weaknesses}
+            </p>
+          )}
+          {evaluation.comments && (
+            <p className="mt-1 text-xs text-slate-600">
+              <span className="font-medium">Comentarios: </span>
+              {evaluation.comments}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function NotesSection({ candidateId }: { candidateId: string }) {
   const { data: notes, isLoading } = useCandidateNotes(candidateId);
   const addNote = useAddCandidateNote(candidateId);
@@ -242,10 +306,16 @@ export function TimelineTab({ candidate }: { candidate: CandidateRead }) {
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Historial de estados</h3>
         <HistorySection candidateId={candidate.id} />
       </section>
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="mb-3 text-sm font-semibold text-slate-700">Notas internas</h3>
-        <NotesSection candidateId={candidate.id} />
-      </section>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-lg border border-slate-200 bg-white p-5">
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">Evaluaciones de entrevista</h3>
+          <InterviewEvaluationsSection candidateId={candidate.id} />
+        </section>
+        <section className="rounded-lg border border-slate-200 bg-white p-5">
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">Notas internas</h3>
+          <NotesSection candidateId={candidate.id} />
+        </section>
+      </div>
     </div>
   );
 }

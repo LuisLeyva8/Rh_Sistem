@@ -22,11 +22,19 @@ class KeycloakAdminClient:
     confidencial (requiere roles realm-management: manage-users, view-users).
     """
 
-    def __init__(self, base_url: str, realm: str, client_id: str, client_secret: str) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        realm: str,
+        client_id: str,
+        client_secret: str,
+        public_client_id: str,
+    ) -> None:
         self._base_url = base_url.rstrip("/")
         self._realm = realm
         self._client_id = client_id
         self._client_secret = client_secret
+        self._public_client_id = public_client_id
         self._token: str | None = None
         self._token_expires_at = 0.0
         self._lock = asyncio.Lock()
@@ -187,6 +195,27 @@ class KeycloakAdminClient:
         if response.status_code not in (200, 204, 404):
             raise IdentityProviderError("Failed to delete user in Keycloak")
 
+    async def verify_password(self, username: str, password: str) -> bool:
+        """Valida credenciales vía ROPC contra el client público, sin admin
+        token — usado para confirmar la contraseña actual antes de un cambio
+        de contraseña self-service."""
+        token_url = f"{self._base_url}/realms/{self._realm}/protocol/openid-connect/token"
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.post(
+                    token_url,
+                    data={
+                        "grant_type": "password",
+                        "client_id": self._public_client_id,
+                        "username": username,
+                        "password": password,
+                    },
+                )
+        except httpx.HTTPError as exc:
+            logger.error("keycloak_verify_password_failed", error=str(exc))
+            raise IdentityProviderError("Keycloak token request failed") from exc
+        return response.status_code == 200
+
     async def get_user_by_username(self, username: str) -> dict[str, Any] | None:
         response = await self._request(
             "GET", "/users", params={"username": username, "exact": "true"}
@@ -205,4 +234,5 @@ def get_keycloak_admin() -> KeycloakAdminClient:
         realm=settings.keycloak_realm,
         client_id=settings.keycloak_admin_client_id,
         client_secret=settings.keycloak_admin_client_secret,
+        public_client_id=settings.keycloak_public_client_id,
     )

@@ -2,6 +2,7 @@ import type {
   BlockType,
   CandidateState,
   ExecutionMode,
+  Recommendation,
   StateTrigger,
   TenantStatus,
   UserStatus,
@@ -86,6 +87,14 @@ export const STATE_TRIGGER_LABELS: Record<StateTrigger, string> = {
 export const USER_STATUS_LABELS: Record<UserStatus, string> = {
   active: 'Activo',
   inactive: 'Inactivo',
+};
+
+export const RECOMMENDATION_LABELS: Record<Recommendation, string> = {
+  strong_yes: 'Definitivamente sí',
+  yes: 'Sí',
+  neutral: 'Neutral',
+  no: 'No',
+  strong_no: 'Definitivamente no',
 };
 
 export const TENANT_STATUS_LABELS: Record<TenantStatus, string> = {

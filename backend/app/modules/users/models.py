@@ -2,7 +2,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Text
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
@@ -53,3 +53,10 @@ class AppUser(TimestampMixin, Base):
     # Permisos finos por usuario (ej. {"can_create_vacancies": true});
     # se evalúan en fases posteriores.
     permissions: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Fuerza cambio de contraseña en el próximo login. Se gestiona a nivel
+    # app (no como `temporary` credential de Keycloak): ese mecanismo agrega
+    # un required action que el login propio (ROPC/direct-grant) no puede
+    # resolver, dejando al usuario bloqueado con "Account is not fully set up".
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )

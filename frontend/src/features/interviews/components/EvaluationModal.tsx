@@ -1,18 +1,11 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import type { EvaluationCreate, Recommendation } from '../../../api/types';
+import { useEffect, useState } from 'react';
+import type { EvaluationCreate, EvaluationRead, Recommendation } from '../../../api/types';
 import { Button } from '../../../shared/components/Button';
 import { SelectField, TextAreaField, TextField } from '../../../shared/components/FormField';
 import { Modal } from '../../../shared/components/Modal';
+import { RECOMMENDATION_LABELS } from '../../../shared/utils/labels';
 import { maxLengthError } from '../../../shared/utils/validation';
-
-const RECOMMENDATION_LABELS: Record<Recommendation, string> = {
-  strong_yes: 'Definitivamente sí',
-  yes: 'Sí',
-  neutral: 'Neutral',
-  no: 'No',
-  strong_no: 'Definitivamente no',
-};
 
 const MIN_SCORE = 1;
 const MAX_SCORE = 5;
@@ -33,27 +26,54 @@ function scoreError(raw: string): string | undefined {
   return undefined;
 }
 
+function rowsFromEvaluation(evaluation: EvaluationRead | null | undefined): ScoreRow[] {
+  if (!evaluation || Object.keys(evaluation.scores).length === 0) return [{ category: '', score: '' }];
+  return Object.entries(evaluation.scores).map(([category, score]) => ({
+    category,
+    score: String(score),
+  }));
+}
+
 interface EvaluationModalProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (payload: EvaluationCreate) => void;
   submitting: boolean;
+  /** Evaluación ya existente del propio evaluador: precarga el formulario en modo edición. */
+  initialEvaluation?: EvaluationRead | null;
 }
 
-export function EvaluationModal({ open, onClose, onSubmit, submitting }: EvaluationModalProps) {
-  const [rows, setRows] = useState<ScoreRow[]>([{ category: '', score: '' }]);
-  const [recommendation, setRecommendation] = useState<Recommendation | ''>('');
-  const [strengths, setStrengths] = useState('');
-  const [weaknesses, setWeaknesses] = useState('');
-  const [comments, setComments] = useState('');
+export function EvaluationModal({
+  open,
+  onClose,
+  onSubmit,
+  submitting,
+  initialEvaluation,
+}: EvaluationModalProps) {
+  const [rows, setRows] = useState<ScoreRow[]>(() => rowsFromEvaluation(initialEvaluation));
+  const [recommendation, setRecommendation] = useState<Recommendation | ''>(
+    initialEvaluation?.recommendation ?? '',
+  );
+  const [strengths, setStrengths] = useState(initialEvaluation?.strengths ?? '');
+  const [weaknesses, setWeaknesses] = useState(initialEvaluation?.weaknesses ?? '');
+  const [comments, setComments] = useState(initialEvaluation?.comments ?? '');
+
+  const isEditing = Boolean(initialEvaluation);
 
   const reset = () => {
-    setRows([{ category: '', score: '' }]);
-    setRecommendation('');
-    setStrengths('');
-    setWeaknesses('');
-    setComments('');
+    setRows(rowsFromEvaluation(initialEvaluation));
+    setRecommendation(initialEvaluation?.recommendation ?? '');
+    setStrengths(initialEvaluation?.strengths ?? '');
+    setWeaknesses(initialEvaluation?.weaknesses ?? '');
+    setComments(initialEvaluation?.comments ?? '');
   };
+
+  // Reabrir el modal (misma entrevista u otra) siempre debe reflejar la
+  // evaluación vigente, no lo que haya quedado de una apertura anterior.
+  useEffect(() => {
+    if (open) reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialEvaluation]);
 
   const close = () => {
     reset();
@@ -105,7 +125,12 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
   };
 
   return (
-    <Modal open={open} onClose={close} title="Evaluar entrevista" maxWidthClassName="max-w-xl">
+    <Modal
+      open={open}
+      onClose={close}
+      title={isEditing ? 'Ver / editar evaluación' : 'Evaluar entrevista'}
+      maxWidthClassName="max-w-xl"
+    >
       <div className="space-y-4">
         <div className="space-y-2">
           <p className="text-sm font-medium text-slate-700">Puntajes por criterio</p>
@@ -200,7 +225,7 @@ export function EvaluationModal({ open, onClose, onSubmit, submitting }: Evaluat
             Cancelar
           </Button>
           <Button type="button" disabled={!canSubmit} loading={submitting} onClick={submit}>
-            Guardar evaluación
+            {isEditing ? 'Guardar cambios' : 'Guardar evaluación'}
           </Button>
         </div>
       </div>

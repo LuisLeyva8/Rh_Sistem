@@ -89,6 +89,26 @@ async def test_interview_flow_and_interviewer_role(
     )
     assert detail.status_code == 200
     assert detail.json()["meeting_provider"] == "google_meet"
+
+    # El interviewer también puede leer el candidato y la vacante de su
+    # agenda (la UI de "Mis Entrevistas" muestra nombre/vacante); otro no.
+    own_candidate = await client.get(
+        f"/api/v1/candidates/{candidate_id}", headers=_auth(interviewer_token)
+    )
+    assert own_candidate.status_code == 200
+    own_vacancy = await client.get(
+        f"/api/v1/vacancies/{vacancy_id}", headers=_auth(interviewer_token)
+    )
+    assert own_vacancy.status_code == 200
+    other_candidate = await client.get(
+        f"/api/v1/candidates/{candidate_id}", headers=_auth(other_token)
+    )
+    assert other_candidate.status_code == 403
+    other_vacancy = await client.get(
+        f"/api/v1/vacancies/{vacancy_id}", headers=_auth(other_token)
+    )
+    assert other_vacancy.status_code == 403
+
     hidden = await client.get(
         f"/api/v1/interviews/{interview_id}", headers=_auth(other_token)
     )
@@ -130,6 +150,40 @@ async def test_interview_flow_and_interviewer_role(
     )
     assert evaluated.status_code == 201, evaluated.text
     assert float(evaluated.json()["overall_score"]) == 90.0
+
+    # La evaluación queda como nota interna del candidato (timeline + insumo IA).
+    notes = await client.get(
+        f"/api/v1/candidates/{candidate_id}/notes", headers=_auth(env.rh_token)
+    )
+    assert notes.status_code == 200
+    note_bodies = [n["body"] for n in notes.json()]
+    assert any("Comunica con claridad" in body for body in note_bodies)
+    assert any("a favor de contratar" in body for body in note_bodies)
+
+    # El interviewer dueño ve y agrega notas de su candidato...
+    own_notes = await client.get(
+        f"/api/v1/candidates/{candidate_id}/notes", headers=_auth(interviewer_token)
+    )
+    assert own_notes.status_code == 200
+    own_add = await client.post(
+        f"/api/v1/candidates/{candidate_id}/notes",
+        json={"body": "Nota manual del interviewer"},
+        headers=_auth(interviewer_token),
+    )
+    assert own_add.status_code == 201, own_add.text
+
+    # ...pero otro interviewer sin relación con el candidato no.
+    other_notes = await client.get(
+        f"/api/v1/candidates/{candidate_id}/notes", headers=_auth(other_token)
+    )
+    assert other_notes.status_code == 403
+    other_add = await client.post(
+        f"/api/v1/candidates/{candidate_id}/notes",
+        json={"body": "no debería poder"},
+        headers=_auth(other_token),
+    )
+    assert other_add.status_code == 403
+
     detail_after = await client.get(
         f"/api/v1/interviews/{interview_id}", headers=_auth(interviewer_token)
     )
@@ -211,6 +265,47 @@ async def test_interview_lifecycle_and_validation(
     second_id = await _schedule(client, env, candidate_id, interviewer_id)
     no_show = await client.post(
         f"/api/v1/interviews/{second_id}/no-show", headers=_auth(env.rh_token)
+    )
+    assert no_show.status_code == 200
+    assert no_show.json()["status"] == "no_show"
+
+
+async def test_interviewer_can_cancel_own_interview_but_not_others(
+    client: AsyncClient, make_token: TokenFactory, fake_identity: FakeIdentityAdmin
+) -> None:
+    env = await _setup_env(client, make_token, fake_identity)
+    vacancy_id = await _open_vacancy(client, env)
+    candidate_id = await _register_candidate(client, env, vacancy_id)
+    interviewer_id, interviewer_token = await _interviewer(
+        client, make_token, fake_identity, env
+    )
+    _, other_token = await _interviewer(
+        client, make_token, fake_identity, env, email="otra2@acme.mx"
+    )
+
+    interview_id = await _schedule(client, env, candidate_id, interviewer_id)
+
+    # Otro interviewer no ve la entrevista: 404, no 403 (no revela existencia).
+    forbidden = await client.post(
+        f"/api/v1/interviews/{interview_id}/cancel", headers=_auth(other_token)
+    )
+    assert forbidden.status_code == 404
+
+    # El interviewer dueño sí puede cancelar la suya.
+    cancelled = await client.post(
+        f"/api/v1/interviews/{interview_id}/cancel", headers=_auth(interviewer_token)
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+
+    # No-show: mismo criterio de propiedad.
+    second_id = await _schedule(client, env, candidate_id, interviewer_id)
+    forbidden_no_show = await client.post(
+        f"/api/v1/interviews/{second_id}/no-show", headers=_auth(other_token)
+    )
+    assert forbidden_no_show.status_code == 404
+    no_show = await client.post(
+        f"/api/v1/interviews/{second_id}/no-show", headers=_auth(interviewer_token)
     )
     assert no_show.status_code == 200
     assert no_show.json()["status"] == "no_show"

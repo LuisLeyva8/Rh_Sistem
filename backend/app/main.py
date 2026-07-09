@@ -20,6 +20,7 @@ from app.modules.ai.router import router as ai_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.audit.router import router as audit_router
 from app.modules.candidate_portal.router import router as candidate_portal_router
+from app.modules.candidates.router import interviewer_scoped_router as candidates_interviewer_router
 from app.modules.candidates.router import router as candidates_router
 from app.modules.documents.router import router as documents_router
 from app.modules.exams.router import assignment_router as exam_assignment_router
@@ -37,6 +38,7 @@ from app.modules.psychometrics.router import router as psychometrics_router
 from app.modules.rules.router import router as rules_router
 from app.modules.tenants.router import router as tenants_admin_router
 from app.modules.users.router import router as users_router
+from app.modules.vacancies.router import interviewer_scoped_router as vacancies_interviewer_router
 from app.modules.vacancies.router import router as vacancies_router
 from app.modules.workflows.router import candidate_workflow_router
 from app.modules.workflows.router import router as workflows_router
@@ -82,7 +84,9 @@ def create_app() -> FastAPI:
     app.include_router(users_router)
     app.include_router(tenants_admin_router)
     app.include_router(vacancies_router)
+    app.include_router(vacancies_interviewer_router)
     app.include_router(candidates_router)
+    app.include_router(candidates_interviewer_router)
     app.include_router(workflows_router)
     app.include_router(candidate_workflow_router)
     app.include_router(rules_router)

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.core.pagination import PageParams
 from app.modules.candidates.models import CandidateState, StateTrigger
+from app.modules.interviews.models import InterviewKind, Recommendation
 from app.modules.vacancies.models import RecruitmentSource
 
 
@@ -81,4 +82,22 @@ class NoteRead(BaseModel):
     id: UUID
     author_id: UUID
     body: str
+    created_at: datetime
+
+
+class CandidateInterviewEvaluationRead(BaseModel):
+    """Evaluación de una entrevista del candidato, con el contexto de la
+    entrevista para mostrarla sin tener que cruzarla a mano con `/interviews`."""
+
+    id: UUID
+    interview_id: UUID
+    interview_kind: InterviewKind
+    interview_scheduled_at: datetime
+    evaluator_id: UUID
+    scores: dict[str, int]
+    overall_score: Decimal
+    recommendation: Recommendation
+    strengths: str | None
+    weaknesses: str | None
+    comments: str | None
     created_at: datetime

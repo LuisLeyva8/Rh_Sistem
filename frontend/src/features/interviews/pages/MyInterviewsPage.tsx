@@ -17,8 +17,10 @@ import {
   useCancelInterview,
   useInterviewEvaluations,
   useMarkInterviewNoShow,
+  useMyEvaluation,
   useMyInterviews,
   useSubmitEvaluation,
+  useUpdateEvaluation,
 } from '../hooks/useMyInterviews';
 import { INTERVIEW_KIND_LABELS, INTERVIEW_STATUS_LABELS, INTERVIEW_STATUS_TONES } from '../../candidates/types';
 
@@ -26,7 +28,9 @@ function InterviewRow({ interview }: { interview: InterviewRead }) {
   const { data: candidate } = useCandidate(interview.candidate_id);
   const { data: vacancy } = useVacancy(interview.vacancy_id);
   const { data: evaluations } = useInterviewEvaluations(interview.id);
-  const submitEvaluation = useSubmitEvaluation(interview.id);
+  const { data: myEvaluation } = useMyEvaluation(interview.id);
+  const submitEvaluation = useSubmitEvaluation(interview.id, interview.candidate_id);
+  const updateEvaluation = useUpdateEvaluation(interview.id, interview.candidate_id);
   const cancel = useCancelInterview();
   const markNoShow = useMarkInterviewNoShow();
   const { toast } = useToast();
@@ -106,16 +110,18 @@ function InterviewRow({ interview }: { interview: InterviewRead }) {
       <EvaluationModal
         open={evalOpen}
         onClose={() => setEvalOpen(false)}
-        submitting={submitEvaluation.isPending}
-        onSubmit={(payload) =>
-          submitEvaluation.mutate(payload, {
+        submitting={myEvaluation ? updateEvaluation.isPending : submitEvaluation.isPending}
+        initialEvaluation={myEvaluation}
+        onSubmit={(payload) => {
+          const mutation = myEvaluation ? updateEvaluation : submitEvaluation;
+          mutation.mutate(payload, {
             onSuccess: () => {
-              toast('success', 'Evaluación guardada');
+              toast('success', myEvaluation ? 'Evaluación actualizada' : 'Evaluación guardada');
               setEvalOpen(false);
             },
             onError: (error) => toast('error', apiErrorMessage(error, 'No se pudo guardar la evaluación')),
-          })
-        }
+          });
+        }}
       />
 
       <ConfirmDialog

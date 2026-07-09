@@ -7,6 +7,7 @@ siempre es del equipo de RH.
 """
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -24,6 +25,8 @@ from app.modules.candidates.models import CandidateNote
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.documents.models import DocumentType
 from app.modules.documents.repository import DocumentRepository
+from app.modules.interviews.models import Interview, InterviewEvaluation, InterviewKind
+from app.modules.interviews.repository import EvaluationRepository, InterviewRepository
 from app.modules.rules.engine import RulesEngine
 from app.modules.vacancies.repository import VacancyRepository
 from app.modules.workflows.engine import complete_matching_step
@@ -53,6 +56,46 @@ def _render_notes(notes: list[CandidateNote]) -> str:
         return "Sin notas internas registradas."
     # Más recientes primero, tal como las devuelve el repositorio.
     return "\n".join(f"- ({note.created_at:%Y-%m-%d}): {note.body}" for note in notes)
+
+
+_INTERVIEW_KIND_LABELS = {InterviewKind.HR: "RH", InterviewKind.TECHNICAL: "Técnica"}
+_RECOMMENDATION_LABELS = {
+    "strong_yes": "Fuertemente a favor",
+    "yes": "A favor",
+    "neutral": "Neutral",
+    "no": "En contra",
+    "strong_no": "Fuertemente en contra",
+}
+
+
+def _render_evaluations(
+    interviews: list[Interview], evaluations_by_interview: dict[UUID, list[InterviewEvaluation]]
+) -> str:
+    lines: list[str] = []
+    for interview in interviews:
+        for evaluation in evaluations_by_interview.get(interview.id, []):
+            kind_label = _INTERVIEW_KIND_LABELS.get(interview.kind, interview.kind.value)
+            recommendation_label = _RECOMMENDATION_LABELS.get(
+                evaluation.recommendation.value, evaluation.recommendation.value
+            )
+            scores = ", ".join(f"{k}: {v}/5" for k, v in evaluation.scores.items())
+            parts = [
+                f"- Entrevista {kind_label} ({interview.scheduled_at:%Y-%m-%d}):"
+                f" puntaje general {evaluation.overall_score}/100,"
+                f" recomendación: {recommendation_label}."
+            ]
+            if scores:
+                parts.append(f"  Criterios: {scores}.")
+            if evaluation.strengths:
+                parts.append(f"  Fortalezas: {evaluation.strengths}")
+            if evaluation.weaknesses:
+                parts.append(f"  Áreas de oportunidad: {evaluation.weaknesses}")
+            if evaluation.comments:
+                parts.append(f"  Comentarios: {evaluation.comments}")
+            lines.append(" ".join(parts))
+    if not lines:
+        return "Sin evaluaciones de entrevista registradas."
+    return "\n".join(lines)
 
 
 def _technologies_comparison(
@@ -98,9 +141,18 @@ async def run_cv_analysis(
 
     notes = await candidates.list_notes(tenant_id, candidate_id)
 
+    interviews = await InterviewRepository(session).list_by_candidate(tenant_id, candidate_id)
+    evaluation_repo = EvaluationRepository(session)
+    evaluations_by_interview = {
+        interview.id: await evaluation_repo.list_by_interview(tenant_id, interview.id)
+        for interview in interviews
+    }
+    evaluation_count = sum(len(evals) for evals in evaluations_by_interview.values())
+
     pdf_bytes = await storage.get_object(cv_key)
     prompt = render_prompt(
         CV_ANALYSIS_PROMPT,
+        today=date.today().isoformat(),
         title=vacancy.title,
         seniority=vacancy.seniority.value,
         description=vacancy.description,
@@ -108,6 +160,7 @@ async def run_cv_analysis(
         technologies=", ".join(vacancy.technologies) or "No especificadas",
         competencies=", ".join(vacancy.competencies) or "No especificadas",
         notes=_render_notes(notes),
+        interview_evaluations=_render_evaluations(interviews, evaluations_by_interview),
     )
     result = await llm.generate_structured(
         system=CV_ANALYSIS_SYSTEM,
@@ -122,6 +175,7 @@ async def run_cv_analysis(
         "criteria_breakdown": [item.model_dump() for item in analysis.criteria_breakdown],
         "comparison": _technologies_comparison(analysis.summary.technologies, vacancy.technologies),
         "notes_considered": len(notes),
+        "evaluations_considered": evaluation_count,
     }
 
     candidate.ai_summary = ai_summary

@@ -2,15 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
 import type {
   CandidateCreate,
+  CandidateInterviewEvaluationRead,
   CandidateRead,
   CandidateState,
   CandidateUpdate,
+  InterviewerOption,
   NoteCreate,
   NoteRead,
   Page,
   StateHistoryRead,
   TransitionRequest,
-  UserRead,
 } from '../../../api/types';
 
 const KEYS = {
@@ -18,6 +19,7 @@ const KEYS = {
   detail: (id: string) => ['candidates', 'detail', id] as const,
   history: (id: string) => ['candidates', 'history', id] as const,
   notes: (id: string) => ['candidates', 'notes', id] as const,
+  interviewEvaluations: (id: string) => ['candidates', 'interview-evaluations', id] as const,
 };
 
 export interface CandidateListParams {
@@ -124,13 +126,26 @@ export function useAddCandidateNote(candidateId: string) {
   });
 }
 
-/** Usuarios con rol entrevistador, para el select de entrevistador asignado. */
+export function useCandidateInterviewEvaluations(candidateId: string) {
+  return useQuery({
+    queryKey: KEYS.interviewEvaluations(candidateId),
+    queryFn: async () => {
+      const { data } = await api.get<CandidateInterviewEvaluationRead[]>(
+        `/api/v1/candidates/${candidateId}/interview-evaluations`,
+      );
+      return data;
+    },
+    enabled: Boolean(candidateId),
+  });
+}
+
+/** Usuarios que pueden conducir entrevistas (rol entrevistador o RH), para el select de entrevistador asignado. */
 export function useInterviewers() {
   return useQuery({
     queryKey: ['users', 'interviewers'],
     queryFn: async () => {
-      const { data } = await api.get<Page<UserRead>>('/api/v1/users', { params: { page: 1, size: 100 } });
-      return data.items.filter((user) => user.role === 'interviewer' && user.status === 'active');
+      const { data } = await api.get<InterviewerOption[]>('/api/v1/users/interviewers');
+      return data;
     },
     staleTime: 5 * 60 * 1000,
   });

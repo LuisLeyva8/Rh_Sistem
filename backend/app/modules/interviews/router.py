@@ -66,20 +66,6 @@ async def update_interview(
     return InterviewRead.model_validate(await service.update(tenant_id, interview_id, data))
 
 
-@router.post("/interviews/{interview_id}/cancel", response_model=InterviewRead)
-async def cancel_interview(
-    service: ServiceDep, tenant_id: CurrentTenantId, interview_id: UUID
-) -> InterviewRead:
-    return InterviewRead.model_validate(await service.cancel(tenant_id, interview_id))
-
-
-@router.post("/interviews/{interview_id}/no-show", response_model=InterviewRead)
-async def mark_interview_no_show(
-    service: ServiceDep, tenant_id: CurrentTenantId, interview_id: UUID
-) -> InterviewRead:
-    return InterviewRead.model_validate(await service.mark_no_show(tenant_id, interview_id))
-
-
 # ---------------------------------------------------------------------- #
 # Vista del entrevistador + evaluación (incluye rol interviewer)
 # ---------------------------------------------------------------------- #
@@ -89,6 +75,22 @@ interviewer_router = APIRouter(
     tags=["interviews"],
     dependencies=[Depends(require_role(Role.TENANT_ADMIN, Role.RH, Role.INTERVIEWER))],
 )
+
+
+@interviewer_router.post("/{interview_id}/cancel", response_model=InterviewRead)
+async def cancel_interview(
+    service: ServiceDep, tenant_id: CurrentTenantId, actor: CurrentAppUser, interview_id: UUID
+) -> InterviewRead:
+    """Staff cancela cualquiera; un interviewer solo las suyas (ver `get_visible`)."""
+    return InterviewRead.model_validate(await service.cancel(tenant_id, actor, interview_id))
+
+
+@interviewer_router.post("/{interview_id}/no-show", response_model=InterviewRead)
+async def mark_interview_no_show(
+    service: ServiceDep, tenant_id: CurrentTenantId, actor: CurrentAppUser, interview_id: UUID
+) -> InterviewRead:
+    """Staff marca cualquiera; un interviewer solo las suyas (ver `get_visible`)."""
+    return InterviewRead.model_validate(await service.mark_no_show(tenant_id, actor, interview_id))
 
 
 @interviewer_router.get("/mine", response_model=list[InterviewRead])
@@ -128,6 +130,32 @@ async def submit_evaluation(
     si el tipo coincide."""
     return EvaluationRead.model_validate(
         await service.evaluate(tenant_id, actor, interview_id, data)
+    )
+
+
+@interviewer_router.get("/{interview_id}/evaluation/mine", response_model=EvaluationRead | None)
+async def get_my_evaluation(
+    service: ServiceDep,
+    tenant_id: CurrentTenantId,
+    actor: CurrentAppUser,
+    interview_id: UUID,
+) -> EvaluationRead | None:
+    """Propia evaluación (si existe) para precargar el modal en modo edición."""
+    evaluation = await service.get_my_evaluation(tenant_id, actor, interview_id)
+    return EvaluationRead.model_validate(evaluation) if evaluation is not None else None
+
+
+@interviewer_router.patch("/{interview_id}/evaluation", response_model=EvaluationRead)
+async def update_evaluation(
+    service: ServiceDep,
+    tenant_id: CurrentTenantId,
+    actor: CurrentAppUser,
+    interview_id: UUID,
+    data: EvaluationCreate,
+) -> EvaluationRead:
+    """Corrige la propia evaluación ya enviada."""
+    return EvaluationRead.model_validate(
+        await service.update_evaluation(tenant_id, actor, interview_id, data)
     )
 
 

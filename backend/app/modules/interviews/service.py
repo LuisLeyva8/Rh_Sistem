@@ -8,6 +8,7 @@ si su `interview_type` coincide con la entrevista evaluada.
 from __future__ import annotations
 
 import builtins
+from decimal import Decimal
 from uuid import UUID
 
 import structlog
@@ -15,11 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security.keycloak import Role
 from app.modules.candidates.exceptions import CandidateNotFoundError
-from app.modules.candidates.models import Candidate, CandidateState, StateTrigger
+from app.modules.candidates.models import Candidate, CandidateNote, CandidateState, StateTrigger
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.transitions import apply_forward_transition
 from app.modules.interviews.exceptions import (
     EvaluationExistsError,
+    EvaluationNotFoundError,
     InterviewNotEvaluableError,
     InterviewNotFoundError,
     InterviewNotScheduledError,
@@ -30,6 +32,7 @@ from app.modules.interviews.models import (
     InterviewEvaluation,
     InterviewKind,
     InterviewStatus,
+    Recommendation,
 )
 from app.modules.interviews.repository import EvaluationRepository, InterviewRepository
 from app.modules.interviews.schemas import (
@@ -57,6 +60,36 @@ _STATE_BY_KIND = {
 }
 
 _RESCHEDULE_FIELDS = {"scheduled_at", "duration_minutes", "meeting_provider", "meeting_url", "location"}
+
+_KIND_LABELS = {InterviewKind.HR: "RH", InterviewKind.TECHNICAL: "técnica"}
+
+_RECOMMENDATION_LABELS = {
+    Recommendation.STRONG_YES: "totalmente a favor de contratar",
+    Recommendation.YES: "a favor de contratar",
+    Recommendation.NEUTRAL: "neutral",
+    Recommendation.NO: "en contra de contratar",
+    Recommendation.STRONG_NO: "totalmente en contra de contratar",
+}
+
+
+def _evaluation_note_body(
+    interview: Interview, evaluator: AppUser, data: EvaluationCreate, overall_score: Decimal
+) -> str:
+    """Nota interna a partir de la evaluación: queda en el timeline del
+    candidato y, al ser una `CandidateNote` más, se incluye sin cambios en
+    `app.modules.ai.service._render_notes` la próxima vez que se corra el
+    análisis de IA — no requiere tocar el módulo de IA."""
+    lines = [
+        f"Evaluación de entrevista {_KIND_LABELS[interview.kind]} por {evaluator.full_name}: "
+        f"{_RECOMMENDATION_LABELS[data.recommendation]} (puntaje {overall_score}/100).",
+    ]
+    if data.strengths:
+        lines.append(f"Fortalezas: {data.strengths}")
+    if data.weaknesses:
+        lines.append(f"Áreas de mejora: {data.weaknesses}")
+    if data.comments:
+        lines.append(f"Comentarios: {data.comments}")
+    return "\n".join(lines)
 
 
 class InterviewService:
@@ -164,22 +197,23 @@ class InterviewService:
                 )
         return interview
 
-    async def cancel(self, tenant_id: UUID, interview_id: UUID) -> Interview:
-        return await self._close(tenant_id, interview_id, InterviewStatus.CANCELLED)
+    async def cancel(self, tenant_id: UUID, actor: AppUser, interview_id: UUID) -> Interview:
+        interview = await self.get_visible(tenant_id, actor, interview_id)
+        return await self._close(tenant_id, interview, InterviewStatus.CANCELLED)
 
-    async def mark_no_show(self, tenant_id: UUID, interview_id: UUID) -> Interview:
-        return await self._close(tenant_id, interview_id, InterviewStatus.NO_SHOW)
+    async def mark_no_show(self, tenant_id: UUID, actor: AppUser, interview_id: UUID) -> Interview:
+        interview = await self.get_visible(tenant_id, actor, interview_id)
+        return await self._close(tenant_id, interview, InterviewStatus.NO_SHOW)
 
     async def _close(
-        self, tenant_id: UUID, interview_id: UUID, status: InterviewStatus
+        self, tenant_id: UUID, interview: Interview, status: InterviewStatus
     ) -> Interview:
-        interview = await self._get_or_raise(tenant_id, interview_id)
         if interview.status != InterviewStatus.SCHEDULED:
             raise InterviewNotScheduledError(interview.status.value)
         interview.status = status
         await self._interviews.flush()
         logger.info(
-            "interview_closed", interview_id=str(interview_id), status=status.value
+            "interview_closed", interview_id=str(interview.id), status=status.value
         )
         if status == InterviewStatus.CANCELLED:
             candidate = await self._candidates.get(tenant_id, interview.candidate_id)
@@ -245,6 +279,15 @@ class InterviewService:
         )
         interview.status = InterviewStatus.COMPLETED
 
+        await self._candidates.add_note(
+            CandidateNote(
+                tenant_id=tenant_id,
+                candidate_id=interview.candidate_id,
+                author_id=actor.id,
+                body=_evaluation_note_body(interview, actor, data, overall),
+            )
+        )
+
         if await self._matches_active_interview_step(tenant_id, interview):
             await complete_matching_step(
                 self._session,
@@ -272,6 +315,40 @@ class InterviewService:
     ) -> builtins.list[InterviewEvaluation]:
         interview = await self.get_visible(tenant_id, actor, interview_id)
         return await self._evaluations.list_by_interview(tenant_id, interview.id)
+
+    async def get_my_evaluation(
+        self, tenant_id: UUID, actor: AppUser, interview_id: UUID
+    ) -> InterviewEvaluation | None:
+        interview = await self.get_visible(tenant_id, actor, interview_id)
+        return await self._evaluations.get_by_evaluator(tenant_id, interview.id, actor.id)
+
+    async def update_evaluation(
+        self, tenant_id: UUID, actor: AppUser, interview_id: UUID, data: EvaluationCreate
+    ) -> InterviewEvaluation:
+        """Corrige la propia evaluación ya enviada (criterios, recomendación,
+        comentarios). No repite los efectos de captura inicial (nota del
+        candidato, avance de workflow): esos ya ocurrieron una vez."""
+        interview = await self.get_visible(tenant_id, actor, interview_id)
+        evaluation = await self._evaluations.get_by_evaluator(tenant_id, interview.id, actor.id)
+        if evaluation is None:
+            raise EvaluationNotFoundError()
+
+        evaluation.scores = dict(data.scores)
+        evaluation.overall_score = compute_overall_score(data.scores)
+        evaluation.recommendation = data.recommendation
+        evaluation.strengths = data.strengths
+        evaluation.weaknesses = data.weaknesses
+        evaluation.comments = data.comments
+        await self._interviews.flush()
+
+        logger.info(
+            "interview_evaluation_updated",
+            interview_id=str(interview.id),
+            evaluator_id=str(actor.id),
+            overall_score=str(evaluation.overall_score),
+            recommendation=data.recommendation.value,
+        )
+        return evaluation
 
     # ------------------------------------------------------------------ #
     # Internos

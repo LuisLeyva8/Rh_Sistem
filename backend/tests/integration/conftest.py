@@ -112,6 +112,7 @@ class FakeIdentityAdmin:
         self.password_resets: list[tuple[str, str, bool]] = []
         self.profile_updates: list[dict[str, Any]] = []
         self.role_updates: list[tuple[str, str, str]] = []
+        self.verify_password_result = True
 
     async def create_user(self, **kwargs: Any) -> str:
         user_id = str(uuid4())
@@ -123,6 +124,9 @@ class FakeIdentityAdmin:
 
     async def reset_password(self, user_id: str, password: str, temporary: bool) -> None:
         self.password_resets.append((user_id, password, temporary))
+
+    async def verify_password(self, username: str, password: str) -> bool:
+        return self.verify_password_result
 
     async def delete_user(self, user_id: str) -> None:
         self.deleted.append(user_id)
