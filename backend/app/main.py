@@ -1,11 +1,13 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 import structlog
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 from sqlalchemy import text
 
@@ -45,6 +47,10 @@ from app.modules.workflows.router import candidate_workflow_router
 from app.modules.workflows.router import router as workflows_router
 
 logger = structlog.get_logger(__name__)
+
+# Presente solo en la imagen combinada (ver Dockerfile raíz): frontend build
+# copiado a /app/static junto al paquete backend.
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
 @asynccontextmanager
@@ -140,6 +146,17 @@ def create_app() -> FastAPI:
             status_code=200 if healthy else 503,
             content={"status": "ok" if healthy else "degraded", "components": components},
         )
+
+    if STATIC_DIR.is_dir():
+        app.mount(
+            "/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="static-assets"
+        )
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def spa_fallback(full_path: str) -> FileResponse:
+            if full_path.startswith("api/") or full_path in {"health", "health/ready"}:
+                raise HTTPException(status_code=404)
+            return FileResponse(STATIC_DIR / "index.html")
 
     return app
 
