@@ -19,10 +19,10 @@ interface TableProps<T> {
 /** Tabla densa de datos; el contenedor scrollea horizontal en pantallas chicas. */
 export function Table<T>({ columns, rows, rowKey, onRowClick }: TableProps<T>) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div className="overflow-x-auto rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)]">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="border-b border-slate-200 bg-slate-50">
+          <tr className="border-b border-slate-200 [background:color-mix(in_srgb,var(--rc-accent)_6%,transparent)]">
             {columns.map((col) => (
               <th
                 key={col.header}
@@ -38,7 +38,11 @@ export function Table<T>({ columns, rows, rowKey, onRowClick }: TableProps<T>) {
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={onRowClick ? 'cursor-pointer hover:bg-indigo-50/40' : undefined}
+              className={
+                onRowClick
+                  ? 'cursor-pointer hover:[background:color-mix(in_srgb,var(--rc-accent)_8%,transparent)]'
+                  : undefined
+              }
             >
               {columns.map((col) => (
                 <td key={col.header} className={`px-4 py-2.5 text-slate-700 ${col.className ?? ''}`}>

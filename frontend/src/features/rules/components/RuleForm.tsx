@@ -119,7 +119,7 @@ export function RuleForm({ rule, onSubmit, submitting, onCancel }: RuleFormProps
   };
 
   return (
-    <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
+    <div className="space-y-5 rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-6">
       <TextField
         label="Nombre"
         required

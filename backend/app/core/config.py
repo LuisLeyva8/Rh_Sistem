@@ -66,7 +66,7 @@ class Settings(BaseSettings):
     smtp_user: str | None = None
     smtp_password: str | None = None
     smtp_from_email: str = "no-reply@rh-connect.local"
-    smtp_from_name: str = "RH-Connect"
+    smtp_from_name: str = "RH-Talent.net"
     smtp_use_tls: bool = True
 
     # Acceso del candidato por enlace mágico (JWT propio, fuera de Keycloak).

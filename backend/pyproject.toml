@@ -1,7 +1,7 @@
 [project]
-name = "rh-connect-backend"
+name = "rh-talent-backend"
 version = "0.1.0"
-description = "RH-Connect — plataforma SaaS multi-tenant de reclutamiento asistido por IA"
+description = "RH-Talent.net — plataforma SaaS multi-tenant de reclutamiento asistido por IA"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",

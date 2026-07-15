@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Library,
   MessagesSquare,
+  Palette,
   ScrollText,
   Settings2,
   Sparkles,
@@ -47,4 +48,5 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Reglas', path: '/rules', icon: Settings2, roles: ['tenant_admin'] },
   { label: 'Reportes', path: '/reports', icon: FileSearch, roles: ['tenant_admin', 'rh'] },
   { label: 'Auditoría', path: '/audit', icon: ScrollText, roles: ['tenant_admin'] },
+  { label: 'Apariencia', path: '/settings/appearance', icon: Palette, roles: ['tenant_admin'] },
 ];

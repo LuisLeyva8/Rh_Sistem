@@ -1,4 +1,4 @@
-# RH-Connect — Estado del Proyecto
+# RH-Talent.net — Estado del Proyecto
 
 > Última actualización: 2026-07-04 · Fases completadas: **1-11 de 11 — plan completo**. Queda solo deuda técnica menor (§5).
 

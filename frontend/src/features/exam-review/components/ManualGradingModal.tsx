@@ -88,7 +88,7 @@ export function ManualGradingModal({
           const needsHumanGrade = question.kind === 'open' && question.grading_mode === 'human';
 
           return (
-            <div key={question.id} className="rounded-md border border-slate-200 p-3">
+            <div key={question.id} className="rounded-[var(--rc-radius)] border border-slate-200 p-3">
               <div className="mb-2 flex items-start justify-between gap-2">
                 <p className="text-sm font-medium text-slate-800">{question.text}</p>
                 {!needsHumanGrade && (

@@ -1,4 +1,4 @@
-# Estado del Proyecto — Frontend RH-Connect
+# Estado del Proyecto — Frontend RH-Talent.net
 
 > Documento de continuidad. Si la sesión se cierra, retomar desde aquí.
 > Última actualización: 2026-07-04 (F1-F12 implementadas, build+lint verdes; sin fases pendientes salvo hueco de `/admin/ai-usage`, que el backend no expone)

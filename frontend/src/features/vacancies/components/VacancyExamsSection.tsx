@@ -93,7 +93,7 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
   const [editExamId, setEditExamId] = useState<string | null>(null);
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
       <h2 className="mb-3 text-sm font-semibold text-slate-700">Exámenes técnicos</h2>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
@@ -136,7 +136,7 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
       {exams && exams.length > 0 && (
         <ul className="space-y-2">
           {exams.map((exam) => (
-            <li key={exam.id} className="flex items-center justify-between rounded-md border border-slate-200 p-3 text-sm">
+            <li key={exam.id} className="flex items-center justify-between rounded-[var(--rc-radius)] border border-slate-200 p-3 text-sm">
               <div>
                 <div className="flex items-center gap-2">
                   <p className="font-medium text-slate-800">{exam.title}</p>

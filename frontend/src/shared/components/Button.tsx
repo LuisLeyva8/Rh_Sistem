@@ -12,9 +12,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  primary: 'bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-indigo-300',
+  primary:
+    "text-[var(--rc-button-ink)] [background:var(--rc-accent-bg)] shadow-[var(--rc-shadow-sm)] hover:brightness-105 disabled:opacity-50",
   secondary:
-    'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 disabled:text-slate-400',
+    "[background:var(--rc-surface-bg)] text-slate-700 [border:var(--rc-surface-border)] hover:brightness-95 disabled:text-slate-400",
   danger: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300',
   ghost: 'text-slate-600 hover:bg-slate-100 disabled:text-slate-400',
 };
@@ -36,7 +37,7 @@ export function Button({
   return (
     <button
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-[var(--rc-radius)] [transform:rotate(var(--rc-tilt))] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rc-accent)] disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...rest}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

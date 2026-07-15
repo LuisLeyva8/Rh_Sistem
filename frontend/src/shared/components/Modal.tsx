@@ -41,7 +41,7 @@ export function Modal({
       aria-label={title}
     >
       <div
-        className={`flex max-h-[90vh] w-full ${maxWidthClassName} flex-col rounded-xl bg-white shadow-xl`}
+        className={`flex max-h-[90vh] w-full ${maxWidthClassName} flex-col rounded-[var(--rc-radius-lg)] [background:var(--rc-surface-bg)] [border:var(--rc-surface-border)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] [transform:rotate(var(--rc-tilt))]`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3">

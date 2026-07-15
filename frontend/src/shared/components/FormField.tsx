@@ -12,7 +12,7 @@ interface FieldWrapperProps {
 export function FieldWrapper({ label, error, required, children }: FieldWrapperProps) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-slate-700">
+      <span className="mb-1 block font-medium text-[var(--rc-subtitle-color)]">
         {label}
         {required && <span className="text-red-500"> *</span>}
       </span>
@@ -23,7 +23,7 @@ export function FieldWrapper({ label, error, required, children }: FieldWrapperP
 }
 
 export const CONTROL_CLASSES =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-50 disabled:text-slate-400';
+  "w-full rounded-[var(--rc-radius)] [background:var(--rc-surface-bg)] [border:var(--rc-surface-border)] px-3 py-2 text-sm text-[var(--rc-input-text)] placeholder:text-slate-400 shadow-[var(--rc-shadow-sm)] backdrop-blur-[var(--rc-blur)] focus:border-[var(--rc-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--rc-accent)] disabled:bg-slate-50 disabled:text-slate-400";
 export const ERROR_CLASSES = 'border-red-400 focus:border-red-500 focus:ring-red-500';
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {

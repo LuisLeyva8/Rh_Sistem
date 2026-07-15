@@ -27,7 +27,7 @@ export function ExamDetailModal({ examId, onClose }: { examId: string | null; on
           {exam.questions && exam.questions.length > 0 && (
             <ol className="space-y-3">
               {exam.questions.map((question, index) => (
-                <li key={index} className="overflow-x-auto rounded-md border border-slate-200 p-3 text-sm">
+                <li key={index} className="overflow-x-auto rounded-[var(--rc-radius)] border border-slate-200 p-3 text-sm">
                   <pre className="whitespace-pre-wrap break-words font-sans text-slate-700">
                     {JSON.stringify(question, null, 2)}
                   </pre>

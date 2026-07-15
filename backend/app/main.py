@@ -37,6 +37,7 @@ from app.modules.psychometrics.router import assignment_router as psychometrics_
 from app.modules.psychometrics.router import router as psychometrics_router
 from app.modules.rules.router import router as rules_router
 from app.modules.tenants.router import router as tenants_admin_router
+from app.modules.tenants.self_router import router as tenant_self_router
 from app.modules.users.router import router as users_router
 from app.modules.vacancies.router import interviewer_scoped_router as vacancies_interviewer_router
 from app.modules.vacancies.router import router as vacancies_router
@@ -65,7 +66,7 @@ def create_app() -> FastAPI:
     configure_logging(settings.log_level)
 
     app = FastAPI(
-        title="RH-Connect API",
+        title="RH-Talent.net API",
         version="0.1.0",
         lifespan=lifespan,
     )
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     register_security_headers(app)
     app.include_router(users_router)
     app.include_router(tenants_admin_router)
+    app.include_router(tenant_self_router)
     app.include_router(vacancies_router)
     app.include_router(vacancies_interviewer_router)
     app.include_router(candidates_router)

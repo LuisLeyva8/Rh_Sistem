@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { TenantTextSize, TenantThemeStyle } from './types';
 
 const PORTAL_TOKEN_KEY = 'portal_token';
 const PORTAL_META_KEY = 'portal_meta';
@@ -7,6 +8,14 @@ export interface PortalSession {
   purpose: 'psychometric_test' | 'technical_exam';
   candidateName: string;
   expiresAt: number; // epoch ms
+  themeStyle: TenantThemeStyle;
+  textSize: TenantTextSize;
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  titleColor: string | null;
+  subtitleColor: string | null;
+  buttonTextColor: string | null;
+  inputTextColor: string | null;
 }
 
 /**

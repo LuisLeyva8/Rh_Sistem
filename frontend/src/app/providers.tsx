@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { AuthProvider } from '../auth/AuthContext';
 import { ToastProvider } from '../shared/components/Toast';
+import { ApplyTenantTheme } from '../shared/theme/ApplyTenantTheme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,7 +17,9 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ToastProvider>{children}</ToastProvider>
+        <ApplyTenantTheme>
+          <ToastProvider>{children}</ToastProvider>
+        </ApplyTenantTheme>
       </AuthProvider>
     </QueryClientProvider>
   );

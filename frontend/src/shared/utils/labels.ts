@@ -5,6 +5,8 @@ import type {
   Recommendation,
   StateTrigger,
   TenantStatus,
+  TenantTextSize,
+  TenantThemeStyle,
   UserStatus,
   WorkflowInstanceStatus,
   WorkflowStepStatus,
@@ -102,6 +104,44 @@ export const TENANT_STATUS_LABELS: Record<TenantStatus, string> = {
   suspended: 'Suspendida',
   blocked_payment: 'Bloqueada por pago',
   cancelled: 'Cancelada',
+};
+
+export const THEME_STYLE_LABELS: Record<TenantThemeStyle, string> = {
+  minimalism: 'Minimalismo',
+  neumorphism: 'Neumorfismo',
+  skeuomorphism: 'Skeuomorfismo',
+  aurora: 'Aurora UI',
+  illustrative: 'Ilustrativo / Doodle',
+  glassmorphism: 'Glassmorfismo',
+  claymorphism: 'Claymorfismo',
+  liquid_glass: 'Liquid Glass',
+};
+
+export const THEME_STYLE_ORDER: TenantThemeStyle[] = [
+  'minimalism',
+  'neumorphism',
+  'skeuomorphism',
+  'aurora',
+  'illustrative',
+  'glassmorphism',
+  'claymorphism',
+  'liquid_glass',
+];
+
+export const TEXT_SIZE_LABELS: Record<TenantTextSize, string> = {
+  small: 'Chico',
+  medium: 'Mediano',
+  large: 'Grande',
+};
+
+export const TEXT_SIZE_ORDER: TenantTextSize[] = ['small', 'medium', 'large'];
+
+/** Escala la interfaz completa (root font-size, del que dependen los rem de
+ * Tailwind): aplicado en `documentElement` por ApplyTenantTheme/PortalLayout. */
+export const TEXT_SIZE_PX: Record<TenantTextSize, string> = {
+  small: '14px',
+  medium: '16px',
+  large: '18px',
 };
 
 /** dd/mm/aaaa para es-MX; '—' si es null. */

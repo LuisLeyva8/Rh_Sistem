@@ -101,7 +101,7 @@ export function AiTab({ candidate }: { candidate: CandidateRead }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-700">Análisis de IA</h3>
           <Button
@@ -155,7 +155,7 @@ export function AiTab({ candidate }: { candidate: CandidateRead }) {
                 <h4 className="mb-2 text-xs font-semibold text-slate-500">Comparativa CV vs. vacante por criterio</h4>
                 <ul className="space-y-2">
                   {criteria.map((item) => (
-                    <li key={item.criterion} className="rounded-md border border-slate-200 p-3">
+                    <li key={item.criterion} className="rounded-[var(--rc-radius)] border border-slate-200 p-3">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-sm font-medium text-slate-700">{item.criterion}</span>
                         <Badge tone={MATCH_LEVEL_TONES[item.match_level]}>

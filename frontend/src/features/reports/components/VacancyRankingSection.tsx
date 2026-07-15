@@ -34,7 +34,7 @@ export function VacancyRankingSection({ vacancyId }: { vacancyId: string }) {
   ];
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-slate-700">Ranking de candidatos</h3>
         <div className="flex gap-2">

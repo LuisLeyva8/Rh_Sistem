@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.modules.tenants.models import TenantStatus
+from app.modules.tenants.models import TenantStatus, TenantTextSize, TenantThemeStyle
 
 
 class PlanCreate(BaseModel):
@@ -49,6 +49,14 @@ class TenantCreate(BaseModel):
     logo_url: str | None = None
     primary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
     secondary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    theme_style: TenantThemeStyle = TenantThemeStyle.MINIMALISM
+    text_size: TenantTextSize = TenantTextSize.MEDIUM
+    title_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    subtitle_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    button_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    input_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    nav_bg_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    nav_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
     plan_id: UUID
     subscription_expires_at: datetime | None = None
     settings: dict[str, Any] = Field(default_factory=dict)
@@ -60,6 +68,14 @@ class TenantUpdate(BaseModel):
     logo_url: str | None = None
     primary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
     secondary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    theme_style: TenantThemeStyle | None = None
+    text_size: TenantTextSize | None = None
+    title_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    subtitle_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    button_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    input_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    nav_bg_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    nav_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
     plan_id: UUID | None = None
     status: TenantStatus | None = None
     subscription_expires_at: datetime | None = None
@@ -75,8 +91,47 @@ class TenantRead(BaseModel):
     logo_url: str | None
     primary_color: str | None
     secondary_color: str | None
+    theme_style: TenantThemeStyle
+    text_size: TenantTextSize
+    title_color: str | None
+    subtitle_color: str | None
+    button_text_color: str | None
+    input_text_color: str | None
+    nav_bg_color: str | None
+    nav_text_color: str | None
     plan_id: UUID
     status: TenantStatus
     subscription_expires_at: datetime | None
     settings: dict[str, Any]
     created_at: datetime
+
+
+class TenantAppearanceRead(BaseModel):
+    """Vista acotada para autoservicio del tenant_admin: sin plan/status/settings."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    theme_style: TenantThemeStyle
+    text_size: TenantTextSize
+    primary_color: str | None
+    secondary_color: str | None
+    title_color: str | None
+    subtitle_color: str | None
+    button_text_color: str | None
+    input_text_color: str | None
+    nav_bg_color: str | None
+    nav_text_color: str | None
+    logo_url: str | None
+
+
+class TenantAppearanceUpdate(BaseModel):
+    theme_style: TenantThemeStyle | None = None
+    text_size: TenantTextSize | None = None
+    primary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    secondary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    title_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    subtitle_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    button_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    input_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    nav_bg_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    nav_text_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)

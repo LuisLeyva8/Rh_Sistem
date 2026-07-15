@@ -71,7 +71,7 @@ function WorkflowSection({ candidate }: { candidate: CandidateRead }) {
           <li
             key={step.id}
             className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${
-              step.status === 'active' ? 'border-sky-300 bg-sky-50' : 'border-slate-200 bg-white'
+              step.status === 'active' ? 'border-sky-300 bg-sky-50' : '[border:var(--rc-surface-border)] [background:var(--rc-surface-bg)]'
             }`}
           >
             <div>
@@ -203,7 +203,7 @@ function InterviewEvaluationsSection({ candidateId }: { candidateId: string }) {
   return (
     <ul className="space-y-3">
       {evaluations.map((evaluation) => (
-        <li key={evaluation.id} className="rounded-md border border-slate-200 bg-white p-3 text-sm">
+        <li key={evaluation.id} className="rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-medium text-slate-800">
               {INTERVIEW_KIND_LABELS[evaluation.interview_kind]} · {formatDateTime(evaluation.interview_scheduled_at)}
@@ -280,7 +280,7 @@ function NotesSection({ candidateId }: { candidateId: string }) {
       {notes && notes.length > 0 && (
         <ul className="space-y-2">
           {notes.map((note) => (
-            <li key={note.id} className="rounded-md border border-slate-200 bg-white p-3 text-sm">
+            <li key={note.id} className="rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] p-3 text-sm">
               <p className="whitespace-pre-wrap text-slate-700">{note.body}</p>
               <p className="mt-1 text-xs text-slate-400">{formatDateTime(note.created_at)}</p>
             </li>
@@ -294,24 +294,24 @@ function NotesSection({ candidateId }: { candidateId: string }) {
 export function TimelineTab({ candidate }: { candidate: CandidateRead }) {
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Flujo de trabajo</h3>
         <WorkflowSection candidate={candidate} />
       </section>
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Cambio manual de estado</h3>
         <TransitionSection candidate={candidate} />
       </section>
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Historial de estados</h3>
         <HistorySection candidateId={candidate.id} />
       </section>
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
           <h3 className="mb-3 text-sm font-semibold text-slate-700">Evaluaciones de entrevista</h3>
           <InterviewEvaluationsSection candidateId={candidate.id} />
         </section>
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
           <h3 className="mb-3 text-sm font-semibold text-slate-700">Notas internas</h3>
           <NotesSection candidateId={candidate.id} />
         </section>

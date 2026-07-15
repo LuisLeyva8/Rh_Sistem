@@ -56,7 +56,7 @@ export function DocumentsTab({ candidate }: { candidate: CandidateRead }) {
   };
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
       <h3 className="mb-3 text-sm font-semibold text-slate-700">Documentos</h3>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
@@ -84,7 +84,7 @@ export function DocumentsTab({ candidate }: { candidate: CandidateRead }) {
           {documents.map((doc) => (
             <li
               key={doc.id}
-              className="flex items-center justify-between rounded-md border border-slate-200 bg-white p-3 text-sm"
+              className="flex items-center justify-between rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] p-3 text-sm"
             >
               <div>
                 <p className="font-medium text-slate-800">{doc.file_name}</p>

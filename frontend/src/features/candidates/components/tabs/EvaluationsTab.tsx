@@ -43,7 +43,7 @@ function PsychometricAnswersModal({ result, onClose }: { result: ResultRead | nu
           const chosen = question.options.find((option) => option.value === answers[String(question.id)]);
           const maxScore = Math.max(...question.options.map((option) => option.score));
           return (
-            <div key={question.id} className="rounded-md border border-slate-200 p-3">
+            <div key={question.id} className="rounded-[var(--rc-radius)] border border-slate-200 p-3">
               <div className="mb-1 flex items-start justify-between gap-2">
                 <p className="text-sm font-medium text-slate-800">{question.text}</p>
                 <Badge tone={chosen ? (chosen.score >= maxScore ? 'green' : 'amber') : 'slate'}>
@@ -101,7 +101,7 @@ function ExamAnswersModal({ result, onClose }: { result: ExamResultRead | null; 
           const detail = detailByQuestion.get(question.id);
           const candidateAnswer = answers[String(question.id)];
           return (
-            <div key={question.id} className="rounded-md border border-slate-200 p-3">
+            <div key={question.id} className="rounded-[var(--rc-radius)] border border-slate-200 p-3">
               <div className="mb-2 flex items-start justify-between gap-2">
                 <p className="text-sm font-medium text-slate-800">{question.text}</p>
                 <Badge tone={detail ? (detail.earned_points >= detail.max_points ? 'green' : 'amber') : 'slate'}>
@@ -207,7 +207,7 @@ function PsychometricSection({ candidate }: { candidate: CandidateRead }) {
           {results.map((result) => (
             <li
               key={result.id}
-              className="flex items-center justify-between rounded-md border border-slate-200 bg-white p-3 text-sm"
+              className="flex items-center justify-between rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] p-3 text-sm"
             >
               <div>
                 <p className="font-medium text-slate-800">{result.test_name}</p>
@@ -302,7 +302,7 @@ function TechnicalExamSection({ candidate }: { candidate: CandidateRead }) {
           {results.map((result) => (
             <li
               key={result.id}
-              className="flex items-center justify-between rounded-md border border-slate-200 bg-white p-3 text-sm"
+              className="flex items-center justify-between rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] p-3 text-sm"
             >
               <div>
                 <p className="font-medium text-slate-800">{result.exam_title}</p>
@@ -352,11 +352,11 @@ function TechnicalExamSection({ candidate }: { candidate: CandidateRead }) {
 export function EvaluationsTab({ candidate }: { candidate: CandidateRead }) {
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Pruebas psicométricas</h3>
         <PsychometricSection candidate={candidate} />
       </section>
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Exámenes técnicos</h3>
         <TechnicalExamSection candidate={candidate} />
       </section>

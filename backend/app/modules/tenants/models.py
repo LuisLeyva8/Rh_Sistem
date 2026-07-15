@@ -20,6 +20,23 @@ class TenantStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class TenantThemeStyle(StrEnum):
+    MINIMALISM = "minimalism"
+    NEUMORPHISM = "neumorphism"
+    SKEUOMORPHISM = "skeuomorphism"
+    AURORA = "aurora"
+    ILLUSTRATIVE = "illustrative"
+    GLASSMORPHISM = "glassmorphism"
+    CLAYMORPHISM = "claymorphism"
+    LIQUID_GLASS = "liquid_glass"
+
+
+class TenantTextSize(StrEnum):
+    SMALL = "small"
+    MEDIUM = "medium"
+    LARGE = "large"
+
+
 class SubscriptionPlan(TimestampMixin, Base):
     __tablename__ = "subscription_plan"
 
@@ -49,6 +66,34 @@ class Tenant(TimestampMixin, Base):
         default=TenantStatus.ACTIVE,
         server_default="active",
     )
+    theme_style: Mapped[TenantThemeStyle] = mapped_column(
+        SAEnum(
+            TenantThemeStyle,
+            name="tenant_theme_style",
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        default=TenantThemeStyle.MINIMALISM,
+        server_default="minimalism",
+    )
+    text_size: Mapped[TenantTextSize] = mapped_column(
+        SAEnum(
+            TenantTextSize,
+            name="tenant_text_size",
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        default=TenantTextSize.MEDIUM,
+        server_default="medium",
+    )
+    # Colores de texto: si son None, el frontend calcula/usa un valor por
+    # defecto (ver contrastInk y theme.css) en vez de este override explícito.
+    title_color: Mapped[str | None] = mapped_column(Text)
+    subtitle_color: Mapped[str | None] = mapped_column(Text)
+    button_text_color: Mapped[str | None] = mapped_column(Text)
+    input_text_color: Mapped[str | None] = mapped_column(Text)
+    # Override del nav lateral: si son None, cada estilo visual (theme.css)
+    # decide el fondo/texto por defecto.
+    nav_bg_color: Mapped[str | None] = mapped_column(Text)
+    nav_text_color: Mapped[str | None] = mapped_column(Text)
     subscription_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Configuración por empresa: pesos de ranking, branding, visibilidad
     # del portal de candidato, etc.

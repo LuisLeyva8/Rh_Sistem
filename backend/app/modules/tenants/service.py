@@ -10,14 +10,21 @@ from app.modules.documents.exceptions import FileTooLargeError, UnsupportedFileT
 from app.modules.tenants.exceptions import PlanNotFoundError, TenantNotFoundError
 from app.modules.tenants.models import SubscriptionPlan, Tenant
 from app.modules.tenants.repository import PlanRepository, TenantRepository
-from app.modules.tenants.schemas import PlanCreate, PlanUpdate, TenantCreate, TenantUpdate
+from app.modules.tenants.schemas import (
+    PlanCreate,
+    PlanUpdate,
+    TenantAppearanceUpdate,
+    TenantCreate,
+    TenantUpdate,
+)
 
 MAX_LOGO_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_LOGO_CONTENT_TYPES = ["image/png", "image/jpeg"]
 
 
 class TenantService:
-    """Gestión de planes y empresas. Solo la usa el Super Administrador."""
+    """Gestión de planes y empresas (Super Administrador) +
+    autoservicio de apariencia (tenant_admin)."""
 
     def __init__(
         self,
@@ -80,6 +87,13 @@ class TenantService:
 
     async def list_tenants(self, params: PageParams) -> tuple[list[Tenant], int]:
         return await self._tenants.list(limit=params.size, offset=params.offset)
+
+    async def update_appearance(self, tenant_id: UUID, data: TenantAppearanceUpdate) -> Tenant:
+        """Autoservicio del tenant_admin: solo color/estilo, nunca plan/status."""
+        tenant = await self.get_tenant(tenant_id)
+        for field, value in data.model_dump(exclude_unset=True).items():
+            setattr(tenant, field, value)
+        return tenant
 
     async def upload_logo(
         self,

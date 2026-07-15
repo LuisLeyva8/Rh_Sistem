@@ -11,7 +11,7 @@ interface StatCardProps {
 /** Cifra héroe: el número manda, el resto recede. */
 export function StatCard({ label, value, icon: Icon, hint }: StatCardProps) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
+    <div className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-4">
       <div className="flex items-center justify-between">
         <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>
         <Icon className="h-4 w-4 text-slate-300" aria-hidden />

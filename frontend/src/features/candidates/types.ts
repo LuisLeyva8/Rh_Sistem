@@ -86,7 +86,7 @@ export const MESSAGE_STATUS_TONES: Record<MessageStatus, BadgeTone> = {
 
 export const PROCTORING_EVENT_LABELS: Record<ProctoringEventType, string> = {
   tab_switch: 'Cambio de pestaña',
-  window_blur: 'Pérdida de foco',
+  window_blur: 'Desviación de la atención',
   fullscreen_exit: 'Salió de pantalla completa',
   face_missing: 'Rostro no detectado',
   multiple_faces: 'Múltiples rostros',

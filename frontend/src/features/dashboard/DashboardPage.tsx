@@ -26,7 +26,7 @@ export function DashboardPage() {
           <select
             value={vacancyId}
             onChange={(event) => setVacancyId(event.target.value)}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+            className="rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] px-3 py-2 text-sm text-slate-700 focus:border-[var(--rc-accent)] focus:outline-none"
             aria-label="Filtrar por vacante"
           >
             <option value="">Todas las vacantes</option>

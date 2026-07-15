@@ -121,18 +121,18 @@ export function VacancyDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <section className="rounded-lg border border-slate-200 bg-white p-5">
+          <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
             <h2 className="mb-2 text-sm font-semibold text-slate-700">Descripción</h2>
             <p className="text-sm whitespace-pre-wrap text-slate-600">{vacancy.description}</p>
           </section>
           {vacancy.requirements && (
-            <section className="rounded-lg border border-slate-200 bg-white p-5">
+            <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
               <h2 className="mb-2 text-sm font-semibold text-slate-700">Requisitos</h2>
               <p className="text-sm whitespace-pre-wrap text-slate-600">{vacancy.requirements}</p>
             </section>
           )}
           {(vacancy.competencies.length > 0 || vacancy.technologies.length > 0) && (
-            <section className="rounded-lg border border-slate-200 bg-white p-5">
+            <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
               <h2 className="mb-3 text-sm font-semibold text-slate-700">Competencias y tecnologías</h2>
               <div className="flex flex-wrap gap-1.5">
                 {vacancy.competencies.map((item) => (
@@ -151,7 +151,7 @@ export function VacancyDetailPage() {
           <VacancyExamsSection vacancyId={vacancy.id} />
         </div>
 
-        <aside className="rounded-lg border border-slate-200 bg-white p-5">
+        <aside className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-700">Información</h2>
             <VacancyStatusBadge status={vacancy.status} />

@@ -135,7 +135,7 @@ async def test_templates_crud_and_manual_send_with_delivery(
     templated = next(m for m in sender.sent if "tu enlace es" in m["body"])
     assert templated["html_body"] is not None
     assert 'href="http://localhost:5173/portal/tok123"' in templated["html_body"]
-    assert "RH-Connect" not in templated["html_body"]
+    assert "RH-Talent.net" not in templated["html_body"]
 
     expediente = await client.get(
         f"/api/v1/candidates/{candidate_id}/messages", headers=_auth(env.rh_token)

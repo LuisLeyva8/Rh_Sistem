@@ -186,7 +186,7 @@ export function WorkflowEditorPage() {
         }
       />
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-700">Bloques del workflow</h3>
           {isDraft && (
@@ -220,7 +220,7 @@ export function WorkflowEditorPage() {
             {blocks.map((block, index) => (
               <li
                 key={block.key}
-                className="flex items-center justify-between rounded-md border border-slate-200 bg-white p-3 text-sm"
+                className="flex items-center justify-between rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] p-3 text-sm"
               >
                 <div>
                   <p className="font-medium text-slate-800">

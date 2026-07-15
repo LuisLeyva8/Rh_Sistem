@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.modules.candidate_portal.models import TokenPurpose
 from app.modules.exams.models import ExamResultStatus
 from app.modules.psychometrics.models import ResultStatus
+from app.modules.tenants.models import TenantTextSize, TenantThemeStyle
 
 
 class ExchangeRequest(BaseModel):
@@ -18,6 +19,14 @@ class ExchangeResponse(BaseModel):
     expires_in: int
     purpose: TokenPurpose
     candidate_name: str
+    theme_style: TenantThemeStyle
+    text_size: TenantTextSize
+    primary_color: str | None
+    secondary_color: str | None
+    title_color: str | None
+    subtitle_color: str | None
+    button_text_color: str | None
+    input_text_color: str | None
 
 
 class PsychometricView(BaseModel):

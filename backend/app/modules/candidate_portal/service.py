@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security.keycloak import Role
 from app.modules.ai.queue import JobQueuePort
 from app.modules.candidate_portal.exceptions import InvalidMagicLinkError
 from app.modules.candidate_portal.models import TokenPurpose
@@ -35,7 +36,6 @@ from app.modules.exams.questions import (
     score_multiple_choice,
     validate_answers,
 )
-from app.core.security.keycloak import Role
 from app.modules.exams.repository import ExamResultRepository
 from app.modules.messaging.models import MessageTrigger
 from app.modules.messaging.service import MessageService
@@ -45,6 +45,8 @@ from app.modules.psychometrics.models import ResultStatus
 from app.modules.psychometrics.repository import PsychometricResultRepository
 from app.modules.psychometrics.scoring import compute_score, sanitize_questions
 from app.modules.rules.engine import RulesEngine
+from app.modules.tenants.models import TenantTextSize, TenantThemeStyle
+from app.modules.tenants.repository import TenantRepository
 from app.modules.users.repository import UserRepository
 from app.modules.workflows.engine import complete_matching_step
 from app.modules.workflows.models import BlockType
@@ -60,6 +62,7 @@ class PortalService:
         self._candidates = CandidateRepository(session)
         self._results = PsychometricResultRepository(session)
         self._exam_results = ExamResultRepository(session)
+        self._tenants = TenantRepository(session)
 
     async def exchange(self, raw_token: str) -> ExchangeResponse:
         """Canjea el enlace mágico por un JWT corto. Corre con sesión de
@@ -72,6 +75,8 @@ class PortalService:
             raise InvalidMagicLinkError()
         if token.used_at is None:
             token.used_at = datetime.now(UTC)
+
+        tenant = await self._tenants.get(token.tenant_id)
 
         encoded, ttl_seconds = issue_candidate_jwt(
             candidate_id=candidate.id,
@@ -91,6 +96,14 @@ class PortalService:
             expires_in=ttl_seconds,
             purpose=token.purpose,
             candidate_name=candidate.full_name,
+            theme_style=tenant.theme_style if tenant else TenantThemeStyle.MINIMALISM,
+            text_size=tenant.text_size if tenant else TenantTextSize.MEDIUM,
+            primary_color=tenant.primary_color if tenant else None,
+            secondary_color=tenant.secondary_color if tenant else None,
+            title_color=tenant.title_color if tenant else None,
+            subtitle_color=tenant.subtitle_color if tenant else None,
+            button_text_color=tenant.button_text_color if tenant else None,
+            input_text_color=tenant.input_text_color if tenant else None,
         )
 
     async def _validated_token(self, auth: CandidateAuth) -> None:

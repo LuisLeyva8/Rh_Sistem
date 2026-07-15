@@ -146,7 +146,7 @@ export function TenantDetailPage() {
         }
       />
 
-      <div className="grid gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">Plan</p>
           <p className="mt-1 text-sm text-slate-800">{planName}</p>
@@ -167,7 +167,7 @@ export function TenantDetailPage() {
         </div>
       </div>
 
-      <section className="mt-4 rounded-lg border border-slate-200 bg-white p-5">
+      <section className="mt-4 rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h2 className="mb-3 text-sm font-semibold text-slate-700">Personal de la empresa</h2>
         {staffLoading && <TableSkeleton cols={5} />}
         {staff && staff.items.length === 0 && (

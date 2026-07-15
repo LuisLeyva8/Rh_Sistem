@@ -28,7 +28,7 @@ export function ReportsPage() {
           <select
             value={vacancyId}
             onChange={(event) => setVacancyId(event.target.value)}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+            className="rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] px-3 py-2 text-sm text-slate-700 focus:border-[var(--rc-accent)] focus:outline-none"
             aria-label="Filtrar por vacante"
           >
             <option value="">Todas las vacantes</option>
@@ -43,15 +43,15 @@ export function ReportsPage() {
 
       {overview.data && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <div className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-4">
             <p className="text-xs text-slate-500">Candidatos totales</p>
             <p className="text-2xl font-bold text-slate-800">{overview.data.total_candidates}</p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <div className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-4">
             <p className="text-xs text-slate-500">Contratados</p>
             <p className="text-2xl font-bold text-slate-800">{overview.data.hired}</p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <div className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-4">
             <p className="text-xs text-slate-500">Días promedio a contratar</p>
             <p className="text-2xl font-bold text-slate-800">{(overview.data.avg_days_to_hire ?? 0).toFixed(1)}</p>
           </div>

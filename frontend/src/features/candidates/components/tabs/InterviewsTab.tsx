@@ -76,7 +76,7 @@ export function InterviewsTab({ candidate }: { candidate: CandidateRead }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Agendar entrevista</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
@@ -144,7 +144,7 @@ export function InterviewsTab({ candidate }: { candidate: CandidateRead }) {
         </div>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Entrevistas</h3>
         {isLoading && <Skeleton className="h-16 w-full" />}
         {interviews && interviews.length === 0 && <p className="text-sm text-slate-500">Sin entrevistas agendadas.</p>}
@@ -153,7 +153,7 @@ export function InterviewsTab({ candidate }: { candidate: CandidateRead }) {
             {interviews.map((interview) => (
               <li
                 key={interview.id}
-                className="flex items-center justify-between rounded-md border border-slate-200 bg-white p-3 text-sm"
+                className="flex items-center justify-between rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] p-3 text-sm"
               >
                 <div>
                   <p className="font-medium text-slate-800">

@@ -22,7 +22,7 @@ import { toOptions } from '../types';
 const PAGE_SIZE = 20;
 
 const FILTER_SELECT_CLASSES =
-  'rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none';
+  'rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] px-3 py-2 text-sm text-slate-700 focus:border-[var(--rc-accent)] focus:outline-none';
 
 export function CandidateListPage() {
   const navigate = useNavigate();

@@ -67,7 +67,7 @@ export function TechnicalExamPage() {
       )}
 
       {view && !started && !done && !alreadyDone && (
-        <div className="rounded-lg border border-slate-200 bg-white p-6 text-center">
+        <div className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-6 text-center">
           <h1 className="text-lg font-semibold text-slate-800">{view.exam_title}</h1>
           {view.time_limit_minutes != null && (
             <p className="mt-2 text-sm text-slate-500">Tendrás {view.time_limit_minutes} minutos una vez que inicies.</p>
@@ -91,7 +91,7 @@ export function TechnicalExamPage() {
 
       {view && started && !done && !alreadyDone && (
         <div className="space-y-4">
-          <div className="flex items-start justify-between gap-2 rounded-lg border border-slate-200 bg-white p-4">
+          <div className="flex items-start justify-between gap-2 rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-4">
             <h1 className="text-lg font-semibold text-slate-800">{view.exam_title}</h1>
             {deadlineRef.current != null && <Countdown deadline={deadlineRef.current} onExpire={submitAnswers} />}
           </div>

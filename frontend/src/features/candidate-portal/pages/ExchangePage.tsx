@@ -22,6 +22,14 @@ export function ExchangePage() {
           purpose: response.purpose,
           candidateName: response.candidate_name,
           expiresAt: Date.now() + response.expires_in * 1000,
+          themeStyle: response.theme_style,
+          textSize: response.text_size,
+          primaryColor: response.primary_color,
+          secondaryColor: response.secondary_color,
+          titleColor: response.title_color,
+          subtitleColor: response.subtitle_color,
+          buttonTextColor: response.button_text_color,
+          inputTextColor: response.input_text_color,
         });
         setState({
           status: 'done',

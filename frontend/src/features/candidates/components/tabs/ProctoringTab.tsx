@@ -43,7 +43,7 @@ export function ProctoringTab({ candidate }: { candidate: CandidateRead }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <section className="rounded-lg border border-slate-200 bg-white p-4 lg:col-span-1">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-4 lg:col-span-1">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Sesiones</h3>
         <ul className="space-y-1">
           {sessions.map((session) => (
@@ -65,7 +65,7 @@ export function ProctoringTab({ candidate }: { candidate: CandidateRead }) {
         </ul>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 lg:col-span-2">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5 lg:col-span-2">
         {!detail && <p className="text-sm text-slate-500">Selecciona una sesión para ver el detalle.</p>}
         {detail && (
           <div className="space-y-4">
@@ -81,7 +81,7 @@ export function ProctoringTab({ candidate }: { candidate: CandidateRead }) {
                 {detail.events.map((event) => (
                   <li
                     key={event.id}
-                    className="flex items-center justify-between rounded-md border border-slate-200 p-3 text-sm"
+                    className="flex items-center justify-between rounded-[var(--rc-radius)] border border-slate-200 p-3 text-sm"
                   >
                     <div>
                       <p className="font-medium text-slate-800">{PROCTORING_EVENT_LABELS[event.event_type]}</p>

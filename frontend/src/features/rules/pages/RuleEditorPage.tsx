@@ -75,7 +75,7 @@ export function RuleEditorPage() {
       />
 
       {!isNew && (
-        <section className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+        <section className="mt-6 rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
           <h3 className="mb-3 text-sm font-semibold text-slate-700">Historial de ejecuciones</h3>
           {executions && executions.length === 0 && <p className="text-sm text-slate-500">Sin ejecuciones aún.</p>}
           {executions && executions.length > 0 && (

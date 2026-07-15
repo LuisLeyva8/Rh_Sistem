@@ -42,6 +42,46 @@ export type TenantCreate = Schemas['TenantCreate'];
 export type TenantUpdate = Schemas['TenantUpdate'];
 export type TenantStatus = Schemas['TenantStatus'];
 export type TenantAdminCreate = Schemas['TenantAdminCreate'];
+/** No generado aún del OpenAPI estático (`gen:api` lee un doc manual): endpoints
+ * nuevos `/api/v1/tenant/appearance`, tipado a mano hasta la próxima regen. */
+export type TenantThemeStyle =
+  | 'minimalism'
+  | 'neumorphism'
+  | 'skeuomorphism'
+  | 'aurora'
+  | 'illustrative'
+  | 'glassmorphism'
+  | 'claymorphism'
+  | 'liquid_glass';
+
+export type TenantTextSize = 'small' | 'medium' | 'large';
+
+export interface TenantAppearanceRead {
+  theme_style: TenantThemeStyle;
+  text_size: TenantTextSize;
+  primary_color: string | null;
+  secondary_color: string | null;
+  title_color: string | null;
+  subtitle_color: string | null;
+  button_text_color: string | null;
+  input_text_color: string | null;
+  nav_bg_color: string | null;
+  nav_text_color: string | null;
+  logo_url: string | null;
+}
+
+export interface TenantAppearanceUpdate {
+  theme_style?: TenantThemeStyle;
+  text_size?: TenantTextSize;
+  primary_color?: string | null;
+  secondary_color?: string | null;
+  title_color?: string | null;
+  subtitle_color?: string | null;
+  button_text_color?: string | null;
+  input_text_color?: string | null;
+  nav_bg_color?: string | null;
+  nav_text_color?: string | null;
+}
 
 export type StateHistoryRead = Schemas['StateHistoryRead'];
 export type StateTrigger = Schemas['StateTrigger'];

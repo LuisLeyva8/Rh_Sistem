@@ -206,7 +206,7 @@ export function ManualExamForm({ exam, onSubmit, submitting, onCancel }: ManualE
   return (
     <form
       onSubmit={handleSubmit((values) => onSubmit(toPayload(values)))}
-      className="space-y-5 rounded-lg border border-slate-200 bg-white p-6"
+      className="space-y-5 rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-6"
       noValidate
     >
       <TextField label="Título del examen" required maxLength={200} error={errors.title?.message} {...register('title')} />

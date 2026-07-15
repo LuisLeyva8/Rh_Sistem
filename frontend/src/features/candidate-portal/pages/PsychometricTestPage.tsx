@@ -63,7 +63,7 @@ export function PsychometricTestPage() {
 
       {view && !done && !alreadyDone && (
         <div className="space-y-4">
-          <div className="flex items-start justify-between gap-2 rounded-lg border border-slate-200 bg-white p-4">
+          <div className="flex items-start justify-between gap-2 rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-4">
             <div>
               <h1 className="text-lg font-semibold text-slate-800">{view.test_name}</h1>
               {view.instructions && <p className="mt-1 text-sm text-slate-500">{view.instructions}</p>}

@@ -1,0 +1,198 @@
+/* Tokens de tema por tenant: eje "color" (--rc-accent/--rc-accent-2, inyectado
+ * inline por ApplyTenantTheme/PortalLayout desde primary_color/secondary_color)
+ * + eje "estilo visual" (data-theme, uno de TenantThemeStyle). Los componentes
+ * compartidos (Button, Modal, FormField, AppShell) consumen solo estas vars,
+ * nunca color/radius/sombra hardcodeados. */
+
+:root {
+  --rc-accent: #4f46e5;
+  --rc-accent-2: #6366f1;
+  --rc-radius: 8px;
+  --rc-radius-lg: 12px;
+  --rc-tilt: 0deg;
+  --rc-surface-bg: #ffffff;
+  --rc-surface-border: 1px solid #e2e8f0;
+  --rc-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --rc-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --rc-blur: 0px;
+  --rc-accent-bg: linear-gradient(var(--rc-accent), var(--rc-accent));
+  --rc-sidebar-bg: #111827;
+  --rc-nav-active-bg: var(--rc-accent-bg);
+  /* Texto sobre --rc-accent-bg / --rc-nav-active-bg: negro o blanco según
+   * contraste con el color elegido por el tenant (ver contrastInk en JS). */
+  --rc-accent-ink: #ffffff;
+  --rc-nav-active-ink: var(--rc-accent-ink);
+  /* Texto: título/subtítulo/campo tienen default fijo; botón encadena al ink
+   * de arriba salvo que el tenant fije un override explícito (ver
+   * ApplyTenantTheme/PortalLayout). */
+  --rc-title-color: #1e293b;
+  --rc-subtitle-color: #64748b;
+  --rc-input-text: #1e293b;
+  --rc-button-ink: var(--rc-accent-ink);
+  /* Nav lateral: por defecto encadena al fondo del estilo visual activo;
+   * el tenant puede fijar un color propio (útil en glassmorfismo, donde el
+   * fondo translúcido deja el texto claro sin contraste). */
+  --rc-nav-bg: var(--rc-sidebar-bg);
+  --rc-nav-text: #cbd5e1;
+}
+
+/* Cada bloque [data-theme] declara TODAS las vars de forma (no solo el delta
+ * vs :root): así queda aislado sin importar qué tema esté activo en un
+ * ancestro (p. ej. las tarjetas de previsualización en Apariencia, anidadas
+ * bajo el <html data-theme> real del tenant). Si un bloque omite una var, la
+ * hereda del ancestro en vez de caer al default — por eso "minimalismo" no
+ * puede quedar vacío. */
+
+/* 1) Minimalismo: baseline, igual a :root. */
+[data-theme='minimalism'] {
+  --rc-radius: 8px;
+  --rc-radius-lg: 12px;
+  --rc-tilt: 0deg;
+  --rc-surface-bg: #ffffff;
+  --rc-surface-border: 1px solid #e2e8f0;
+  --rc-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --rc-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --rc-blur: 0px;
+  --rc-accent-bg: linear-gradient(var(--rc-accent), var(--rc-accent));
+  --rc-sidebar-bg: #111827;
+  --rc-nav-active-bg: var(--rc-accent-bg);
+  --rc-nav-active-ink: var(--rc-accent-ink);
+}
+
+/* 2) Neumorfismo: superficie monocromática, doble sombra suave. */
+[data-theme='neumorphism'] {
+  --rc-radius: 18px;
+  --rc-radius-lg: 24px;
+  --rc-tilt: 0deg;
+  --rc-surface-bg: #e6e9ef;
+  --rc-surface-border: none;
+  --rc-shadow: 9px 9px 18px #b8c0cd, -9px -9px 18px #ffffff;
+  --rc-shadow-sm: 5px 5px 10px #b8c0cd, -5px -5px 10px #ffffff;
+  --rc-blur: 0px;
+  --rc-accent-bg: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--rc-accent) 88%, white),
+    color-mix(in srgb, var(--rc-accent) 82%, black)
+  );
+  --rc-sidebar-bg: #2f333d;
+  --rc-nav-active-bg: var(--rc-accent-bg);
+  --rc-nav-active-ink: var(--rc-accent-ink);
+}
+
+/* 3) Skeuomorfismo: bevel realista, gradiente vertical, sombra dura. */
+[data-theme='skeuomorphism'] {
+  --rc-radius: 10px;
+  --rc-radius-lg: 14px;
+  --rc-tilt: 0deg;
+  --rc-surface-bg: linear-gradient(180deg, #fbfbfb 0%, #e9e9e9 100%);
+  --rc-surface-border: 1px solid #bdbdbd;
+  --rc-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -6px 10px -6px rgba(0, 0, 0, 0.15) inset,
+    0 3px 6px rgba(0, 0, 0, 0.25);
+  --rc-shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 2px 3px rgba(0, 0, 0, 0.3);
+  --rc-blur: 0px;
+  --rc-accent-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rc-accent) 60%, white) 0%,
+    var(--rc-accent) 50%,
+    color-mix(in srgb, var(--rc-accent) 80%, black) 100%
+  );
+  --rc-sidebar-bg: linear-gradient(180deg, #3a3a3a, #181818);
+  --rc-nav-active-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rc-accent) 60%, white),
+    var(--rc-accent)
+  );
+  --rc-nav-active-ink: var(--rc-accent-ink);
+}
+
+/* 4) Aurora UI: blobs de gradiente radial (accent + accent-2) + glow. */
+[data-theme='aurora'] {
+  --rc-radius: 16px;
+  --rc-radius-lg: 20px;
+  --rc-tilt: 0deg;
+  --rc-surface-bg: radial-gradient(
+      120% 120% at 0% 0%,
+      color-mix(in srgb, var(--rc-accent) 18%, white) 0%,
+      transparent 55%
+    ),
+    radial-gradient(120% 120% at 100% 100%, color-mix(in srgb, var(--rc-accent-2) 18%, white) 0%, transparent 55%),
+    #ffffff;
+  --rc-surface-border: 1px solid rgba(255, 255, 255, 0.6);
+  --rc-shadow: 0 10px 40px -10px color-mix(in srgb, var(--rc-accent) 45%, transparent);
+  --rc-shadow-sm: 0 4px 14px -4px color-mix(in srgb, var(--rc-accent) 40%, transparent);
+  --rc-blur: 20px;
+  --rc-accent-bg: linear-gradient(120deg, var(--rc-accent), var(--rc-accent-2));
+  --rc-sidebar-bg: linear-gradient(160deg, #0f172a 0%, #312e81 60%, #4c1d95 100%);
+  --rc-nav-active-bg: var(--rc-accent-bg);
+  --rc-nav-active-ink: var(--rc-accent-ink);
+}
+
+/* 5) Ilustrativo / Doodle: bordes irregulares, rotación leve, sombra offset dura. */
+[data-theme='illustrative'] {
+  --rc-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --rc-radius-lg: 255px 20px 225px 20px / 20px 225px 20px 255px;
+  --rc-tilt: -0.6deg;
+  --rc-surface-bg: #fffdf7;
+  --rc-surface-border: 2.5px solid #1e293b;
+  --rc-shadow: 3px 4px 0 0 #1e293b, 6px 8px 0 0 color-mix(in srgb, var(--rc-accent) 60%, transparent);
+  --rc-shadow-sm: 2px 3px 0 0 #1e293b;
+  --rc-blur: 0px;
+  --rc-accent-bg: linear-gradient(var(--rc-accent), var(--rc-accent));
+  --rc-sidebar-bg: #1f2937;
+  --rc-nav-active-bg: var(--rc-accent-bg);
+  --rc-nav-active-ink: var(--rc-accent-ink);
+}
+
+/* 6) Glassmorfismo: frosted glass, backdrop-blur, translucidez. */
+[data-theme='glassmorphism'] {
+  --rc-radius: 18px;
+  --rc-radius-lg: 22px;
+  --rc-tilt: 0deg;
+  --rc-surface-bg: rgba(255, 255, 255, 0.55);
+  --rc-surface-border: 1px solid rgba(255, 255, 255, 0.35);
+  --rc-shadow: 0 8px 32px rgba(31, 38, 135, 0.18);
+  --rc-shadow-sm: 0 4px 16px rgba(31, 38, 135, 0.14);
+  --rc-blur: 16px;
+  --rc-accent-bg: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--rc-accent) 85%, transparent),
+    color-mix(in srgb, var(--rc-accent-2) 85%, transparent)
+  );
+  --rc-sidebar-bg: rgba(15, 23, 42, 0.55);
+  --rc-nav-active-bg: rgba(255, 255, 255, 0.18);
+  --rc-nav-active-ink: #ffffff;
+}
+
+/* 7) Claymorfismo: clay 3D puffy, radios grandes, doble sombra + inset. */
+[data-theme='claymorphism'] {
+  --rc-radius: 28px;
+  --rc-radius-lg: 32px;
+  --rc-tilt: 0deg;
+  --rc-surface-bg: color-mix(in srgb, var(--rc-accent) 8%, #f6f3ee);
+  --rc-surface-border: none;
+  --rc-shadow: 10px 10px 20px rgba(0, 0, 0, 0.15), -10px -10px 20px rgba(255, 255, 255, 0.8),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.6), inset -2px -2px 6px rgba(0, 0, 0, 0.08);
+  --rc-shadow-sm: 6px 6px 12px rgba(0, 0, 0, 0.15), -6px -6px 12px rgba(255, 255, 255, 0.8);
+  --rc-blur: 0px;
+  --rc-accent-bg: linear-gradient(150deg, color-mix(in srgb, var(--rc-accent) 92%, white), var(--rc-accent));
+  --rc-sidebar-bg: #3b3733;
+  --rc-nav-active-bg: var(--rc-accent-bg);
+  --rc-nav-active-ink: var(--rc-accent-ink);
+}
+
+/* 8) Liquid Glass: refracción dinámica, highlight especular, muy rounded. */
+[data-theme='liquid_glass'] {
+  --rc-radius: 30px;
+  --rc-radius-lg: 34px;
+  --rc-tilt: 0deg;
+  --rc-surface-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.08));
+  --rc-surface-border: 1px solid rgba(255, 255, 255, 0.5);
+  --rc-shadow: 0 8px 30px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.7),
+    inset 0 -12px 20px -10px rgba(255, 255, 255, 0.15);
+  --rc-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+  --rc-blur: 24px;
+  --rc-accent-bg: linear-gradient(135deg, color-mix(in srgb, var(--rc-accent) 90%, white), var(--rc-accent));
+  --rc-sidebar-bg: linear-gradient(160deg, rgba(20, 20, 30, 0.65), rgba(20, 20, 30, 0.35));
+  --rc-nav-active-bg: rgba(255, 255, 255, 0.25);
+  --rc-nav-active-ink: #ffffff;
+}

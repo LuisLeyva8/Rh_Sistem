@@ -34,7 +34,7 @@ export function MessagesTab({ candidate }: { candidate: CandidateRead }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Enviar mensaje</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
@@ -63,14 +63,14 @@ export function MessagesTab({ candidate }: { candidate: CandidateRead }) {
         </div>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Historial de mensajes</h3>
         {isLoading && <Skeleton className="h-16 w-full" />}
         {messages && messages.length === 0 && <p className="text-sm text-slate-500">Sin mensajes enviados.</p>}
         {messages && messages.length > 0 && (
           <ul className="space-y-2">
             {messages.map((message) => (
-              <li key={message.id} className="rounded-md border border-slate-200 bg-white p-3 text-sm">
+              <li key={message.id} className="rounded-[var(--rc-radius)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow-sm)] p-3 text-sm">
                 <div className="flex items-center justify-between">
                   <p className="font-medium text-slate-800">
                     {MESSAGE_CHANNEL_LABELS[message.channel]}

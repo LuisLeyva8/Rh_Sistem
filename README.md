@@ -1,4 +1,4 @@
-# RH-Connect
+# RH-Talent.net
 
 Plataforma SaaS multi-tenant para automatizar reclutamiento y selección de personal con IA, evaluaciones psicométricas, pruebas técnicas y workflows configurables.
 

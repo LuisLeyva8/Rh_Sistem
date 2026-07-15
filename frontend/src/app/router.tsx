@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import { RequireRole } from '../auth/RequireRole';
 import { ComingSoonPage } from '../shared/components/ComingSoonPage';
 import { AppShell } from '../shared/layouts/AppShell';
+import { appearanceRoutes } from '../features/appearance/routes';
 import { auditRoutes } from '../features/audit/routes';
 import { candidateRoutes } from '../features/candidates/routes';
 import { dashboardRoutes } from '../features/dashboard/routes';
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       ...userRoutes,
       ...tenantRoutes,
       ...planRoutes,
+      ...appearanceRoutes,
       ...PLACEHOLDER_ROUTES.map(({ path, title, roles }) => ({
         path,
         element: (
