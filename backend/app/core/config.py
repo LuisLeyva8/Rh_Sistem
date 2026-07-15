@@ -1,6 +1,18 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _force_asyncpg(url: str) -> str:
+    """Railway (y otros PaaS) inyectan DATABASE_URL sin driver
+    (postgresql:// o postgres://), lo que hace que SQLAlchemy caiga al
+    dialecto sync psycopg2 (no instalado, solo asyncpg)."""
+    if url.startswith("postgres://"):
+        return "postgresql+asyncpg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + url[len("postgresql://") :]
+    return url
 
 
 class Settings(BaseSettings):
@@ -75,6 +87,11 @@ class Settings(BaseSettings):
     candidate_portal_base_url: str = "http://localhost:5173/portal"
 
     cors_origins: list[str] = ["http://localhost:5173"]
+
+    @field_validator("database_url", "database_admin_url")
+    @classmethod
+    def _normalize_db_url(cls, v: str | None) -> str | None:
+        return _force_asyncpg(v) if v else v
 
     # Hardening (Fase 11). Los flags existen para poder apagarlos en la
     # suite de tests; en despliegues reales van encendidos.
