@@ -16,6 +16,9 @@ COPY alembic.ini ./
 # de site-packages y el hot-reload era ilusorio).
 RUN pip install --no-cache-dir -e .
 
+COPY start.sh ./
+RUN chmod +x start.sh
+
 EXPOSE 8000
 
 # WEB_CONCURRENCY: procesos uvicorn. Cada uno es 1 event loop = techo de
@@ -24,4 +27,7 @@ EXPOSE 8000
 # un solo proceso y no admite --workers, por eso esto solo aplica en prod.
 ENV WEB_CONCURRENCY=4
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY}"]
+# PORT: Railway lo inyecta en runtime (puerto variable por deploy); el
+# fallback 8000 cubre `docker run` local sin esa variable.
+# start.sh corre `alembic upgrade head` antes de levantar uvicorn.
+CMD ["./start.sh"]
