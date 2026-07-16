@@ -49,6 +49,16 @@ class Settings(BaseSettings):
     # Client público (ROPC) usado por el frontend para login; el backend lo
     # reutiliza para verificar la contraseña actual en el cambio de contraseña.
     keycloak_public_client_id: str = "rh-connect-web"
+    # Admin bootstrap del propio Keycloak (master realm, client admin-cli).
+    # Lo usa app.deploy_railway para crear realm roles y usuarios demo en
+    # despliegues donde Keycloak no arranca con --import-realm (Railway):
+    # el client de servicio de arriba solo tiene manage-users/view-users,
+    # insuficiente para crear roles. Sin estas credenciales, ese paso se omite.
+    keycloak_bootstrap_admin_username: str | None = None
+    keycloak_bootstrap_admin_password: str | None = None
+    # Password de los usuarios demo (superadmin/tenantadmin/rh1) creados por
+    # app.deploy_railway. Cambiar en cualquier entorno accesible públicamente.
+    seed_demo_password: str = "admin123"
 
     # Storage S3/MinIO. El endpoint interno lo usa el backend (red docker);
     # el público firma URLs presignadas que abre el navegador del usuario.

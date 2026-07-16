@@ -29,5 +29,6 @@ ENV WEB_CONCURRENCY=4
 
 # PORT: Railway lo inyecta en runtime (puerto variable por deploy); el
 # fallback 8000 cubre `docker run` local sin esa variable.
-# start.sh corre `alembic upgrade head` antes de levantar uvicorn.
+# start.sh corre migraciones + bootstrap de Keycloak + seed (app.deploy_railway)
+# antes de levantar uvicorn.
 CMD ["./start.sh"]
