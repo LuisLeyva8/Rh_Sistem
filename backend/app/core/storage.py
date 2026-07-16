@@ -3,15 +3,20 @@ IdentityAdminPort: Protocol como puerto, implementación MinIO detrás, fake
 en tests. El cliente `minio` es síncrono: cada llamada corre en threadpool.
 """
 import io
+import json
 from datetime import timedelta
 from functools import lru_cache
 from typing import Protocol
 from urllib.parse import quote, urlparse
 
 import anyio.to_thread
+import structlog
 from minio import Minio
+from minio.error import S3Error
 
 from app.core.config import Settings, get_settings
+
+logger = structlog.get_logger(__name__)
 
 
 class StoragePort(Protocol):
@@ -123,3 +128,45 @@ def get_proctoring_storage() -> StoragePort:
 def get_logos_storage() -> StoragePort:
     """Bucket `tenant-logos`, público: logos embebidos en portal y correos."""
     return _logos_storage()
+
+
+def _public_read_policy(bucket: str) -> str:
+    return json.dumps(
+        {
+            "Version": "2012-10-17",
+            "Statement": [
+                {
+                    "Effect": "Allow",
+                    "Principal": {"AWS": ["*"]},
+                    "Action": ["s3:GetObject"],
+                    "Resource": [f"arn:aws:s3:::{bucket}/*"],
+                }
+            ],
+        }
+    )
+
+
+def _ensure_buckets_sync(settings: Settings) -> None:
+    """En docker-compose local, el servicio `minio-init` crea los buckets
+    (`mc mb`) antes de que arranque el backend. En Railway (y cualquier otro
+    entorno sin ese job) nadie los crea, así que el backend se autocura al
+    levantar: crea los que falten y aplica lectura pública al de logos."""
+    client = _client(settings.s3_endpoint_url, settings)
+    for bucket in (
+        settings.s3_documents_bucket,
+        settings.s3_proctoring_bucket,
+        settings.s3_logos_bucket,
+    ):
+        if not client.bucket_exists(bucket):
+            client.make_bucket(bucket)
+            logger.info("storage_bucket_created", bucket=bucket)
+    try:
+        client.set_bucket_policy(
+            settings.s3_logos_bucket, _public_read_policy(settings.s3_logos_bucket)
+        )
+    except S3Error:
+        logger.warning("storage_bucket_policy_failed", bucket=settings.s3_logos_bucket)
+
+
+async def ensure_buckets() -> None:
+    await anyio.to_thread.run_sync(lambda: _ensure_buckets_sync(get_settings()))

@@ -7,6 +7,7 @@ from arq.connections import RedisSettings
 import app.db.all_models  # noqa: F401  (registra todos los mappers antes de correr jobs)
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.storage import ensure_buckets
 from app.db.session import dispose_engine
 from app.modules.ai.tasks import (
     analyze_candidate_cv,
@@ -29,6 +30,7 @@ async def ping(ctx: dict[str, Any]) -> str:
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
+    await ensure_buckets()
     logger.info("worker_startup", environment=settings.environment)
 
 

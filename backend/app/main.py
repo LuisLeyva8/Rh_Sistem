@@ -17,6 +17,7 @@ from app.core.error_handlers import register_error_handlers
 from app.core.headers import register_security_headers
 from app.core.logging import configure_logging
 from app.core.ratelimit import dispose_redis
+from app.core.storage import ensure_buckets
 from app.db.session import dispose_engine, get_engine
 from app.modules.ai.router import router as ai_router
 from app.modules.analytics.router import router as analytics_router
@@ -60,6 +61,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         raise RuntimeError(
             f"Secretos con valor de desarrollo en '{settings.environment}': {leaked}"
         )
+    await ensure_buckets()
     logger.info("app_startup", environment=settings.environment)
     yield
     await dispose_redis()
