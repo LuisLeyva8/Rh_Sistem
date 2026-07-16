@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-07-03
 
 """
+import os
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -97,7 +98,27 @@ def upgrade() -> None:
     )
     op.create_index("ix_app_user_tenant_id", "app_user", ["tenant_id"])
 
-    # --- Permisos para el rol de aplicación (sin superusuario, sujeto a RLS) ---
+    # --- Rol de aplicación (sin superusuario, sujeto a RLS) ---
+    # En dev el role lo crea infra/postgres/init/01-init.sh (solo corre en el
+    # primer initdb de docker). Postgres administrados (Railway, RDS...) no
+    # ejecutan ese script, así que la migración lo crea si falta.
+    app_role_password = os.environ.get("RHCONNECT_APP_DB_PASSWORD", "rhconnect_app").replace("'", "''")
+    op.execute(
+        f"""
+        DO $$
+        DECLARE
+            db_name text := current_database();
+        BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'rhconnect_app') THEN
+                CREATE ROLE rhconnect_app LOGIN PASSWORD '{app_role_password}'
+                    NOSUPERUSER NOCREATEDB NOCREATEROLE;
+            END IF;
+            EXECUTE format('GRANT CONNECT ON DATABASE %I TO rhconnect_app', db_name);
+        END
+        $$;
+        """
+    )
+    op.execute("GRANT USAGE ON SCHEMA public TO rhconnect_app")
     op.execute(
         "GRANT SELECT, INSERT, UPDATE, DELETE ON subscription_plan, tenant, app_user "
         "TO rhconnect_app"

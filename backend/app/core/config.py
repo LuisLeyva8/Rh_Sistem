@@ -1,3 +1,4 @@
+import json
 from functools import lru_cache
 
 from pydantic import field_validator
@@ -86,7 +87,18 @@ class Settings(BaseSettings):
     candidate_jwt_ttl_minutes: int = 15
     candidate_portal_base_url: str = "http://localhost:5173/portal"
 
-    cors_origins: list[str] = ["http://localhost:5173"]
+    # str en vez de list[str]: pydantic-settings exige JSON array estricto
+    # para campos list, y paneles como Railway no dejan escribir
+    # ["a", "b"] limpio en su UI de env vars. Aceptamos JSON array o CSV
+    # plano ("https://a.com,https://b.com") y parseamos en cors_origins_list.
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        raw = self.cors_origins.strip()
+        if raw.startswith("["):
+            return json.loads(raw)
+        return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
     @field_validator("database_url", "database_admin_url")
     @classmethod
