@@ -92,6 +92,8 @@ export const PROCTORING_EVENT_LABELS: Record<ProctoringEventType, string> = {
   multiple_faces: 'Múltiples rostros',
   forbidden_device: 'Dispositivo no permitido',
   paste: 'Pegado de texto',
+  voice_detected: 'Voz/ruido detectado',
+  camera_lost: 'Cámara desconectada',
   other: 'Otro',
 };
 

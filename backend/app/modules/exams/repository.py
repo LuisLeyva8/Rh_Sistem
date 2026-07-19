@@ -33,16 +33,16 @@ class TechnicalExamRepository:
         return result.first()
 
     async def list_by_vacancy(
-        self, tenant_id: UUID, vacancy_id: UUID
+        self, tenant_id: UUID, vacancy_id: UUID, *, include_archived: bool = False
     ) -> builtins.list[TechnicalExam]:
+        conditions = [
+            TechnicalExam.vacancy_id == vacancy_id,
+            TechnicalExam.tenant_id == tenant_id,
+        ]
+        if not include_archived:
+            conditions.append(TechnicalExam.status != ExamStatus.ARCHIVED)
         result = await self._session.scalars(
-            select(TechnicalExam)
-            .where(
-                TechnicalExam.vacancy_id == vacancy_id,
-                TechnicalExam.tenant_id == tenant_id,
-                TechnicalExam.status != ExamStatus.ARCHIVED,
-            )
-            .order_by(TechnicalExam.created_at.desc())
+            select(TechnicalExam).where(*conditions).order_by(TechnicalExam.created_at.desc())
         )
         return list(result)
 

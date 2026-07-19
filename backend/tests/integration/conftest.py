@@ -32,6 +32,7 @@ from app.modules.documents import models as _documents_models  # noqa: F401
 from app.modules.exams import models as _exams_models  # noqa: F401
 from app.modules.interviews import models as _interviews_models  # noqa: F401
 from app.modules.messaging import models as _messaging_models  # noqa: F401
+from app.modules.messaging.adapters import get_message_sender
 from app.modules.proctoring import models as _proctoring_models  # noqa: F401
 from app.modules.psychometrics import models as _psychometrics_models  # noqa: F401
 from app.modules.rules import models as _rules_models  # noqa: F401
@@ -122,6 +123,9 @@ class FakeIdentityAdmin:
     async def set_user_enabled(self, user_id: str, enabled: bool) -> None:
         self.enabled_calls.append((user_id, enabled))
 
+    async def verify_email(self, user_id: str) -> None:
+        self.enabled_calls.append((user_id, True))
+
     async def reset_password(self, user_id: str, password: str, temporary: bool) -> None:
         self.password_resets.append((user_id, password, temporary))
 
@@ -176,6 +180,59 @@ def fake_storage() -> FakeStorage:
     return FakeStorage()
 
 
+class FakeMessageSender:
+    """Doble del sender de mensajería: captura los envíos, no toca SMTP."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+
+    async def send(
+        self,
+        *,
+        channel: Any,
+        recipient: str,
+        subject: str | None,
+        body: str,
+        html_body: str | None = None,
+        from_name: str | None = None,
+    ) -> None:
+        self.sent.append(
+            {"channel": channel, "recipient": recipient, "subject": subject, "body": body}
+        )
+
+
+@pytest.fixture
+def fake_message_sender() -> FakeMessageSender:
+    return FakeMessageSender()
+
+
+_current_message_sender: FakeMessageSender | None = None
+
+
+@pytest.fixture(autouse=True)
+def _expose_message_sender(fake_message_sender: FakeMessageSender) -> Any:
+    """Espeja la instancia del test actual en un global de módulo: permite
+    a helpers de otros archivos (ej. `_setup_env`) leer los correos
+    capturados sin tener que declarar `fake_message_sender` en cada test que
+    los usa transitivamente."""
+    global _current_message_sender
+    _current_message_sender = fake_message_sender
+    yield
+    _current_message_sender = None
+
+
+def latest_message_sender() -> FakeMessageSender:
+    assert _current_message_sender is not None, "fuera del ciclo de vida de un test"
+    return _current_message_sender
+
+
+def extract_verification_token(sender: FakeMessageSender, recipient: str) -> str:
+    """Extrae el token de verificación del último correo capturado para
+    `recipient` (el link es `...?token=<token>`, ver `verification.py`)."""
+    message = next(m for m in reversed(sender.sent) if m["recipient"] == recipient)
+    return message["body"].rsplit("token=", 1)[1].split()[0]
+
+
 class FakeJobQueue:
     """Doble del puerto de cola arq: captura los jobs, no toca Redis."""
 
@@ -216,6 +273,7 @@ def extra_overrides(
     fake_identity: FakeIdentityAdmin,
     fake_storage: FakeStorage,
     fake_queue: FakeJobQueue,
+    fake_message_sender: FakeMessageSender,
 ) -> dict[Any, Any]:
     async def _platform_session() -> AsyncIterator[AsyncSession]:
         async with db_sessionmaker() as session:
@@ -250,6 +308,7 @@ def extra_overrides(
         get_proctoring_storage: lambda: fake_storage,
         get_logos_storage: lambda: fake_storage,
         get_job_queue: lambda: fake_queue,
+        get_message_sender: lambda: fake_message_sender,
     }
 
 

@@ -12,6 +12,9 @@ services:
       - ./backend:/app
 
   frontend:
+    build:
+      target: build
+    command: sh -c "npm run dev -- --host"
     volumes:
       - ./frontend:/app
       - /app/node_modules

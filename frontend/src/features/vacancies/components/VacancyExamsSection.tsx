@@ -1,4 +1,4 @@
-import { Archive, Eye, Pencil, Plus } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { apiErrorMessage } from '../../../api/client';
 import type { ManualExamCreate } from '../../../api/types';
@@ -16,6 +16,7 @@ import {
   useCreateManualTechnicalExam,
   useCreateTechnicalExam,
   useTechnicalExamDetail,
+  useUnarchiveTechnicalExam,
   useUpdateManualTechnicalExam,
   useVacancyTechnicalExams,
 } from '../hooks/useTechnicalExams';
@@ -64,7 +65,7 @@ function ManualExamModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={editExamId ? 'Editar examen manual' : 'Crear examen manual'}
+      title={editExamId ? 'Editar examen' : 'Crear examen manual'}
       maxWidthClassName="max-w-2xl"
     >
       <div className="max-h-[75vh] overflow-y-auto">
@@ -82,9 +83,14 @@ function ManualExamModal({
 }
 
 export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
-  const { data: exams, isLoading } = useVacancyTechnicalExams(vacancyId, { poll: true });
+  const [showArchived, setShowArchived] = useState(false);
+  const { data: exams, isLoading } = useVacancyTechnicalExams(vacancyId, {
+    poll: true,
+    includeArchived: showArchived,
+  });
   const create = useCreateTechnicalExam(vacancyId);
   const archive = useArchiveTechnicalExam(vacancyId);
+  const unarchive = useUnarchiveTechnicalExam(vacancyId);
   const { toast } = useToast();
   const [questionCount, setQuestionCount] = useState('20');
   const [timeLimit, setTimeLimit] = useState('');
@@ -94,7 +100,17 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
 
   return (
     <section className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-5">
-      <h2 className="mb-3 text-sm font-semibold text-slate-700">Exámenes técnicos</h2>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-slate-700">Exámenes técnicos</h2>
+        <label className="flex items-center gap-2 text-xs text-slate-500">
+          <input
+            type="checkbox"
+            checked={showArchived}
+            onChange={(event) => setShowArchived(event.target.checked)}
+          />
+          Ver archivados
+        </label>
+      </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <TextField
@@ -154,7 +170,7 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
                 <Button size="sm" variant="ghost" onClick={() => setDetailExamId(exam.id)}>
                   <Eye className="h-4 w-4" aria-hidden />
                 </Button>
-                {exam.source === 'manual' && exam.status === 'ready' && (
+                {exam.status === 'ready' && (
                   <Button size="sm" variant="ghost" onClick={() => setEditExamId(exam.id)}>
                     <Pencil className="h-4 w-4" aria-hidden />
                   </Button>
@@ -172,6 +188,21 @@ export function VacancyExamsSection({ vacancyId }: { vacancyId: string }) {
                     }
                   >
                     <Archive className="h-4 w-4" aria-hidden />
+                  </Button>
+                )}
+                {exam.status === 'archived' && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={unarchive.isPending}
+                    onClick={() =>
+                      unarchive.mutate(exam.id, {
+                        onSuccess: () => toast('success', 'Examen restaurado'),
+                        onError: (error) => toast('error', apiErrorMessage(error, 'No se pudo restaurar')),
+                      })
+                    }
+                  >
+                    <ArchiveRestore className="h-4 w-4" aria-hidden />
                   </Button>
                 )}
               </div>

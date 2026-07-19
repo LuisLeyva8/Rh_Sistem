@@ -9,6 +9,7 @@ from app.modules.proctoring.models import (
     ProctoringEventType,
     ProctoringSessionStatus,
     ProctoringSeverity,
+    ProctoringVideoStatus,
 )
 
 
@@ -44,11 +45,13 @@ class SessionRead(BaseModel):
 
     id: UUID
     candidate_id: UUID
-    exam_result_id: UUID
+    exam_result_id: UUID | None
+    psychometric_result_id: UUID | None
     status: ProctoringSessionStatus
     started_at: datetime
     ended_at: datetime | None
     integrity_score: Decimal | None
+    video_status: ProctoringVideoStatus
 
 
 class SessionDetailRead(SessionRead):
@@ -59,3 +62,16 @@ class SessionDetailRead(SessionRead):
 
 class EvidenceUrlRead(BaseModel):
     url: str
+
+
+class VideoEntryRead(BaseModel):
+    recording_id: UUID
+    url: str
+    # Rango aproximado de grabación (a partir de cuándo se subió cada
+    # pedazo) — sirve para ubicar el momento de un evento dentro del video.
+    started_at: datetime
+    ended_at: datetime
+
+
+class VideoUrlsRead(BaseModel):
+    videos: list[VideoEntryRead]

@@ -25,6 +25,7 @@ EXAM_GENERATION_PROMPT = "exam_generation_v1"
 EXAM_GRADING_PROMPT = "exam_grading_v1"
 RANKING_EXPLANATION_PROMPT = "ranking_explanation_v1"
 EXAM_OCR_PROMPT = "exam_ocr_v1"
+FACE_VERIFICATION_PROMPT = "face_verification_v1"
 
 
 @lru_cache

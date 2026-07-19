@@ -21,6 +21,11 @@ class InvalidEvidenceError(DomainError):
         super().__init__("Invalid evidence file", details={"reason": reason})
 
 
+class InvalidVideoSegmentError(DomainError):
+    def __init__(self, reason: str) -> None:
+        super().__init__("Invalid video segment", details={"reason": reason})
+
+
 class ProctoringEventNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("Proctoring event not found")

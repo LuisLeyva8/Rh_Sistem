@@ -102,15 +102,22 @@ class KeycloakAdminClient:
         password: str,
         temporary_password: bool,
         tenant_id: UUID | None,
+        enabled: bool = True,
     ) -> str:
-        """Crea el usuario, asigna el realm role y devuelve su id (sub)."""
+        """Crea el usuario, asigna el realm role y devuelve su id (sub).
+
+        `enabled=False` deja la cuenta sin acceso hasta verificar el correo
+        (ver `UserService.create_user`): Keycloak rechaza el login ROPC de
+        una cuenta deshabilitada, sin necesidad de un required action que
+        rompería ese flujo (ver comentario en `UserService._split_name`).
+        """
         payload: dict[str, Any] = {
             "username": email,
             "email": email,
             "firstName": first_name,
             "lastName": last_name,
-            "enabled": True,
-            "emailVerified": True,
+            "enabled": enabled,
+            "emailVerified": enabled,
             "credentials": [
                 {"type": "password", "value": password, "temporary": temporary_password}
             ],
@@ -149,6 +156,15 @@ class KeycloakAdminClient:
         response = await self._request("PUT", f"/users/{user_id}", json={"enabled": enabled})
         if response.status_code not in (200, 204):
             raise IdentityProviderError("Failed to update user status in Keycloak")
+
+    async def verify_email(self, user_id: str) -> None:
+        """Habilita la cuenta y marca el correo verificado tras canjear el
+        enlace de verificación (ver `UserService.verify_email`)."""
+        response = await self._request(
+            "PUT", f"/users/{user_id}", json={"enabled": True, "emailVerified": True}
+        )
+        if response.status_code not in (200, 204):
+            raise IdentityProviderError("Failed to verify email in Keycloak")
 
     async def update_profile(
         self, user_id: str, *, email: str, first_name: str, last_name: str

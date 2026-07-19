@@ -10,6 +10,7 @@ from app.modules.proctoring.models import (
     ProctoringEvent,
     ProctoringSession,
     ProctoringSessionStatus,
+    ProctoringVideoSegment,
 )
 
 
@@ -37,12 +38,20 @@ class ProctoringRepository:
         )
         return result.first()
 
-    async def get_active_for_result(
-        self, tenant_id: UUID, exam_result_id: UUID
+    async def get_active_for_subject(
+        self,
+        tenant_id: UUID,
+        *,
+        exam_result_id: UUID | None = None,
+        psychometric_result_id: UUID | None = None,
     ) -> ProctoringSession | None:
+        if exam_result_id is not None:
+            subject_clause = ProctoringSession.exam_result_id == exam_result_id
+        else:
+            subject_clause = ProctoringSession.psychometric_result_id == psychometric_result_id
         result = await self._session.scalars(
             select(ProctoringSession).where(
-                ProctoringSession.exam_result_id == exam_result_id,
+                subject_clause,
                 ProctoringSession.tenant_id == tenant_id,
                 ProctoringSession.status == ProctoringSessionStatus.ACTIVE,
             )
@@ -87,3 +96,31 @@ class ProctoringRepository:
             )
         )
         return result.first()
+
+    async def add_video_segment(
+        self, segment: ProctoringVideoSegment
+    ) -> ProctoringVideoSegment:
+        self._session.add(segment)
+        await self._session.flush()
+        return segment
+
+    async def list_recording_ids(self, session_id: UUID) -> builtins.list[UUID]:
+        result = await self._session.scalars(
+            select(ProctoringVideoSegment.recording_id)
+            .where(ProctoringVideoSegment.session_id == session_id)
+            .distinct()
+        )
+        return list(result)
+
+    async def list_segments(
+        self, session_id: UUID, recording_id: UUID
+    ) -> builtins.list[ProctoringVideoSegment]:
+        result = await self._session.scalars(
+            select(ProctoringVideoSegment)
+            .where(
+                ProctoringVideoSegment.session_id == session_id,
+                ProctoringVideoSegment.recording_id == recording_id,
+            )
+            .order_by(ProctoringVideoSegment.sequence_number.asc())
+        )
+        return list(result)

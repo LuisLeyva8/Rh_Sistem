@@ -39,7 +39,10 @@ from app.modules.exams.questions import (
 from app.modules.exams.repository import ExamResultRepository
 from app.modules.messaging.models import MessageTrigger
 from app.modules.messaging.service import MessageService
-from app.modules.proctoring.service import close_session_for_result
+from app.modules.proctoring.service import (
+    close_session_for_psychometric_result,
+    close_session_for_result,
+)
 from app.modules.psychometrics.exceptions import ResultNotFoundError, ResultNotPendingError
 from app.modules.psychometrics.models import ResultStatus
 from app.modules.psychometrics.repository import PsychometricResultRepository
@@ -193,6 +196,11 @@ class PortalService:
         result.score = score
         result.status = ResultStatus.COMPLETED
         result.completed_at = now
+        # Enviar la prueba cierra la sesión de proctoring (si existe) y
+        # congela su índice de integridad, espejo del examen técnico.
+        await close_session_for_psychometric_result(
+            self._session, auth.tenant_id, result.id, self._queue
+        )
 
         candidate = await self._candidates.get(auth.tenant_id, auth.candidate_id)
         if candidate is None:
@@ -273,7 +281,7 @@ class PortalService:
         result.submitted_at = now
         # Enviar el examen cierra la sesión de proctoring (si existe) y
         # congela su índice de integridad.
-        await close_session_for_result(self._session, auth.tenant_id, result.id)
+        await close_session_for_result(self._session, auth.tenant_id, result.id, self._queue)
 
         if open_questions(questionnaire):
             result.status = ExamResultStatus.SUBMITTED

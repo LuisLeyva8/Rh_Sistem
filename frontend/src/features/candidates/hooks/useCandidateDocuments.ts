@@ -22,9 +22,9 @@ export function useUploadCandidateDocument(candidateId: string) {
       const form = new FormData();
       form.append('file', file);
       form.append('doc_type', docType);
-      const { data } = await api.post<DocumentRead>(`/api/v1/candidates/${candidateId}/documents`, form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      // Sin header explícito: el navegador arma el boundary del multipart
+      // solo — fijarlo a mano se lo pisa y el body queda sin boundary.
+      const { data } = await api.post<DocumentRead>(`/api/v1/candidates/${candidateId}/documents`, form);
       return data;
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: DOCS_KEY(candidateId) }),
@@ -55,9 +55,9 @@ export async function uploadCandidateDocument(
   const form = new FormData();
   form.append('file', file);
   form.append('doc_type', docType);
-  const { data } = await api.post<DocumentRead>(`/api/v1/candidates/${candidateId}/documents`, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  // Sin header explícito: el navegador arma el boundary del multipart
+  // solo — fijarlo a mano se lo pisa y el body queda sin boundary.
+  const { data } = await api.post<DocumentRead>(`/api/v1/candidates/${candidateId}/documents`, form);
   return data;
 }
 

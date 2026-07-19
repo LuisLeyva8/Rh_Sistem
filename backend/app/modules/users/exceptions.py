@@ -24,3 +24,13 @@ class CannotDeactivateSelfError(ForbiddenError):
 class InvalidCredentialsError(UnauthorizedError):
     def __init__(self) -> None:
         super().__init__("Current password is incorrect")
+
+
+class InvalidVerificationTokenError(UnauthorizedError):
+    def __init__(self) -> None:
+        super().__init__("Invalid or expired verification link")
+
+
+class UserAlreadyVerifiedError(ConflictError):
+    def __init__(self) -> None:
+        super().__init__("User is already verified")

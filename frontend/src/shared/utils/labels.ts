@@ -89,6 +89,7 @@ export const STATE_TRIGGER_LABELS: Record<StateTrigger, string> = {
 export const USER_STATUS_LABELS: Record<UserStatus, string> = {
   active: 'Activo',
   inactive: 'Inactivo',
+  pending_verification: 'Verificación pendiente',
 };
 
 export const RECOMMENDATION_LABELS: Record<Recommendation, string> = {

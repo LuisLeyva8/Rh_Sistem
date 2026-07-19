@@ -124,9 +124,9 @@ export function useDeactivateTenantUser(tenantId: string) {
 export async function uploadTenantLogo(tenantId: string, file: File): Promise<TenantRead> {
   const form = new FormData();
   form.append('file', file);
-  const { data } = await api.post<TenantRead>(`/api/v1/admin/tenants/${tenantId}/logo`, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  // Sin header explícito: el navegador arma el boundary del multipart
+  // solo — fijarlo a mano se lo pisa y el body queda sin boundary.
+  const { data } = await api.post<TenantRead>(`/api/v1/admin/tenants/${tenantId}/logo`, form);
   return data;
 }
 

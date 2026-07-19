@@ -41,8 +41,8 @@ export function TenantAdminFormModal({ open, onClose, onSubmit, submitting }: Te
     isValidEmail(email) &&
     fullName.trim() &&
     fullName.length <= MAX_FULL_NAME &&
-    temporaryPassword.length >= 8 &&
-    temporaryPassword.length <= MAX_PASSWORD;
+    (temporaryPassword.length === 0 ||
+      (temporaryPassword.length >= 8 && temporaryPassword.length <= MAX_PASSWORD));
 
   return (
     <Modal open={open} onClose={close} title="Crear administrador de empresa">
@@ -66,9 +66,8 @@ export function TenantAdminFormModal({ open, onClose, onSubmit, submitting }: Te
         <PhoneField value={phone} onChange={setPhone} />
         <TextField
           label="Contraseña temporal"
-          required
           maxLength={MAX_PASSWORD}
-          placeholder="Mínimo 8 caracteres"
+          placeholder="Vacío = se genera y envía por correo automáticamente"
           value={temporaryPassword}
           onChange={(event) => setTemporaryPassword(event.target.value)}
         />
@@ -93,7 +92,7 @@ export function TenantAdminFormModal({ open, onClose, onSubmit, submitting }: Te
                 email: email.trim(),
                 full_name: fullName.trim(),
                 phone: phone.trim() || null,
-                temporary_password: temporaryPassword,
+                temporary_password: temporaryPassword.trim() || null,
                 require_password_change: requirePasswordChange,
               })
             }

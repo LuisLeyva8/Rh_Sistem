@@ -7,9 +7,11 @@ from sqlalchemy import text
 
 from app.core.keycloak_admin import KeycloakAdminClient, get_keycloak_admin
 from app.core.pagination import Page, PageParams
+from app.core.ratelimit import rate_limit
 from app.core.security.dependencies import CurrentTenantId, CurrentUser, require_role
 from app.core.security.keycloak import AuthenticatedUser, Role
-from app.db.session import TenantScopedSession, get_sessionmaker
+from app.db.session import PlatformSession, TenantScopedSession, get_sessionmaker
+from app.modules.messaging.adapters import MessageSenderPort, get_message_sender
 from app.modules.tenants.repository import TenantRepository
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import (
@@ -20,8 +22,10 @@ from app.modules.users.schemas import (
     UserCreate,
     UserRead,
     UserUpdate,
+    VerifyEmailRequest,
 )
 from app.modules.users.service import STAFF_ROLES, UserService
+from app.modules.users.verification import EmailVerificationTokenRepository
 
 logger = structlog.get_logger(__name__)
 
@@ -36,11 +40,46 @@ _staff_guard = Depends(require_role(Role.TENANT_ADMIN, Role.RH))
 def _user_service(
     session: TenantScopedSession,
     identity: Annotated[KeycloakAdminClient, Depends(get_keycloak_admin)],
+    message_sender: Annotated[MessageSenderPort, Depends(get_message_sender)],
 ) -> UserService:
-    return UserService(UserRepository(session), TenantRepository(session), identity)
+    return UserService(
+        UserRepository(session),
+        TenantRepository(session),
+        identity,
+        message_sender,
+        EmailVerificationTokenRepository(session),
+    )
 
 
 UserServiceDep = Annotated[UserService, Depends(_user_service)]
+
+
+def _public_user_service(
+    session: PlatformSession,
+    identity: Annotated[KeycloakAdminClient, Depends(get_keycloak_admin)],
+    message_sender: Annotated[MessageSenderPort, Depends(get_message_sender)],
+) -> UserService:
+    return UserService(
+        UserRepository(session),
+        TenantRepository(session),
+        identity,
+        message_sender,
+        EmailVerificationTokenRepository(session),
+    )
+
+
+PublicUserServiceDep = Annotated[UserService, Depends(_public_user_service)]
+
+
+@router.post(
+    "/users/verify-email",
+    response_model=UserRead,
+    # Endpoint público (sin Keycloak): blanco de fuerza bruta de tokens.
+    dependencies=[Depends(rate_limit("verify-email", limit=20, window_seconds=60))],
+)
+async def verify_email(service: PublicUserServiceDep, data: VerifyEmailRequest) -> UserRead:
+    """Activa la cuenta tras confirmar el correo (link recibido al alta)."""
+    return UserRead.model_validate(await service.verify_email(data.token))
 
 
 @router.get("/me", response_model=MeRead)

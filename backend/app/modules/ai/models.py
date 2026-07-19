@@ -16,6 +16,7 @@ class AiOperation(StrEnum):
     EXAM_GRADING = "exam_grading"
     RANKING_EXPLANATION = "ranking_explanation"
     EXAM_OCR = "exam_ocr"
+    FACE_VERIFICATION = "face_verification"
 
 
 class TenantUsageMetric(Base):

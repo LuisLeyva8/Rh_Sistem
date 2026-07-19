@@ -3,7 +3,12 @@ from typing import Any
 from httpx import AsyncClient
 
 from tests.conftest import TokenFactory
-from tests.integration.conftest import FakeIdentityAdmin, FakeStorage
+from tests.integration.conftest import (
+    FakeIdentityAdmin,
+    FakeStorage,
+    extract_verification_token,
+    latest_message_sender,
+)
 
 
 def _auth(token: str) -> dict[str, str]:
@@ -117,6 +122,9 @@ async def test_rh_can_list_interviewer_options_but_not_full_user_list(
             headers=_auth(admin_token),
         )
         assert created.status_code == 201, created.text
+        token = extract_verification_token(latest_message_sender(), email)
+        verified = await client.post("/api/v1/users/verify-email", json={"token": token})
+        assert verified.status_code == 200, verified.text
 
     # RH no puede listar el CRUD completo de usuarios (solo tenant_admin).
     full_list = await client.get("/api/v1/users", headers=_auth(rh_token))

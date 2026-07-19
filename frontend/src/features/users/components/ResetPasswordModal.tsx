@@ -36,8 +36,7 @@ export function ResetPasswordModal({ open, onClose, onSubmit, submitting, user }
         )}
         <TextField
           label="Nueva contraseña temporal"
-          required
-          placeholder="Mínimo 8 caracteres"
+          placeholder="Vacío = se genera y envía por correo automáticamente"
           value={temporaryPassword}
           onChange={(event) => setTemporaryPassword(event.target.value)}
         />
@@ -55,10 +54,13 @@ export function ResetPasswordModal({ open, onClose, onSubmit, submitting, user }
           </Button>
           <Button
             type="button"
-            disabled={temporaryPassword.length < 8}
+            disabled={temporaryPassword.length > 0 && temporaryPassword.length < 8}
             loading={submitting}
             onClick={() =>
-              onSubmit({ temporary_password: temporaryPassword, require_password_change: requirePasswordChange })
+              onSubmit({
+                temporary_password: temporaryPassword.trim() || null,
+                require_password_change: requirePasswordChange,
+              })
             }
           >
             Restablecer

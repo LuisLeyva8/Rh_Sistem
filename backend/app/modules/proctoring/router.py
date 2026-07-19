@@ -1,13 +1,14 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from app.core.ratelimit import rate_limit
 from app.core.security.dependencies import CurrentTenantId, require_role
 from app.core.security.keycloak import Role
 from app.core.storage import StoragePort, get_proctoring_storage
 from app.db.session import TenantScopedSession
+from app.modules.ai.queue import JobQueuePort, get_job_queue
 from app.modules.candidate_portal.security import CurrentCandidate, PortalSession
 from app.modules.proctoring.schemas import (
     EventRead,
@@ -16,6 +17,8 @@ from app.modules.proctoring.schemas import (
     SessionDetailRead,
     SessionRead,
     SessionStartResponse,
+    VideoEntryRead,
+    VideoUrlsRead,
 )
 from app.modules.proctoring.service import ProctoringService
 
@@ -33,8 +36,10 @@ portal_router = APIRouter(
 )
 
 
-def _portal_service(session: PortalSession) -> ProctoringService:
-    return ProctoringService(session)
+def _portal_service(
+    session: PortalSession, queue: Annotated[JobQueuePort, Depends(get_job_queue)]
+) -> ProctoringService:
+    return ProctoringService(session, queue)
 
 
 PortalServiceDep = Annotated[ProctoringService, Depends(_portal_service)]
@@ -75,6 +80,28 @@ async def upload_evidence(
         data=data,
     )
     return EventRead.model_validate(event)
+
+
+@portal_router.post("/events/video-segments", status_code=204)
+async def upload_video_segment(
+    service: PortalServiceDep,
+    auth: CurrentCandidate,
+    storage: ProctoringStorageDep,
+    recording_id: Annotated[UUID, Form()],
+    sequence_number: Annotated[int, Form()],
+    file: Annotated[UploadFile, File()],
+) -> None:
+    """Pedazo (timeslice) de la grabación continua de video, subido en vivo
+    durante el examen/prueba (webm, máx. 8 MB por pedazo)."""
+    data = await file.read()
+    await service.upload_video_segment(
+        auth,
+        storage,
+        recording_id=recording_id,
+        sequence_number=sequence_number,
+        content_type=file.content_type or "application/octet-stream",
+        data=data,
+    )
 
 
 # ---------------------------------------------------------------------- #
@@ -124,3 +151,17 @@ async def get_evidence_url(
 ) -> EvidenceUrlRead:
     """URL presignada de 15 minutos a la evidencia en MinIO."""
     return EvidenceUrlRead(url=await service.evidence_url(tenant_id, event_id, storage))
+
+
+@router.get(
+    "/proctoring/sessions/{session_id}/videos", response_model=VideoUrlsRead
+)
+async def get_session_videos(
+    service: ServiceDep,
+    tenant_id: CurrentTenantId,
+    storage: ProctoringStorageDep,
+    session_id: UUID,
+) -> VideoUrlsRead:
+    """URLs presignadas (15 min) a los videos consolidados de la sesión."""
+    videos = await service.video_urls(tenant_id, session_id, storage)
+    return VideoUrlsRead(videos=[VideoEntryRead.model_validate(v) for v in videos])

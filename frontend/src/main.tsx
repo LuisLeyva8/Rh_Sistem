@@ -9,6 +9,7 @@ import { Providers } from './app/providers';
 import { ChangePasswordPage } from './auth/ChangePasswordPage';
 import { initKeycloak } from './auth/keycloak';
 import { LoginPage } from './auth/LoginPage';
+import { VerifyEmailPage } from './auth/VerifyEmailPage';
 import { ToastProvider } from './shared/components/Toast';
 import './index.css';
 
@@ -74,9 +75,18 @@ if (!rootElement) throw new Error('No se encontró el elemento #root');
 
 const root = createRoot(rootElement);
 const isPortal = window.location.pathname.startsWith('/portal');
+const isVerifyEmail = window.location.pathname.startsWith('/verify-email');
 
-// El Portal del Candidato usa un JWT de corta duración (exchange), no Keycloak.
-if (isPortal) {
+// Enlace de verificación de correo: pantalla pública, sin Keycloak (la
+// cuenta sigue deshabilitada hasta canjear el token).
+if (isVerifyEmail) {
+  root.render(
+    <StrictMode>
+      <VerifyEmailPage />
+    </StrictMode>,
+  );
+} else if (isPortal) {
+  // El Portal del Candidato usa un JWT de corta duración (exchange), no Keycloak.
   const portalQueryClient = new QueryClient();
   root.render(
     <StrictMode>

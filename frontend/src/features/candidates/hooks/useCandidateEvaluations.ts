@@ -108,10 +108,11 @@ export function useUploadExamScan(candidateId: string) {
     mutationFn: async ({ resultId, file }: { resultId: string; file: File }) => {
       const form = new FormData();
       form.append('file', file);
+      // Sin header explícito: el navegador arma el boundary del multipart
+      // solo — fijarlo a mano se lo pisa y el body queda sin boundary.
       const { data } = await api.post<ExamResultRead>(
         `/api/v1/candidates/${candidateId}/technical-exams/${resultId}/scan`,
         form,
-        { headers: { 'Content-Type': 'multipart/form-data' } },
       );
       return data;
     },

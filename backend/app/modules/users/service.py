@@ -1,10 +1,15 @@
+import secrets
+import string
+from datetime import UTC, datetime
 from uuid import UUID
 
 import structlog
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import get_settings
 from app.core.pagination import PageParams
 from app.core.security.keycloak import Role
+from app.modules.messaging.adapters import MessageSenderPort
 from app.modules.tenants.exceptions import TenantInactiveError, TenantNotFoundError
 from app.modules.tenants.models import TenantStatus
 from app.modules.tenants.repository import TenantRepository
@@ -13,14 +18,76 @@ from app.modules.users.exceptions import (
     CannotManageUserError,
     EmailAlreadyExistsError,
     InvalidCredentialsError,
+    InvalidVerificationTokenError,
+    UserAlreadyVerifiedError,
     UserNotFoundError,
 )
 from app.modules.users.models import AppUser, UserStatus
 from app.modules.users.ports import IdentityAdminPort
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import UserUpdate
+from app.modules.users.verification import (
+    EmailVerificationTokenRepository,
+    build_verification_link,
+    is_token_valid,
+)
+from app.modules.workflows.blocks import MessageChannel
 
 logger = structlog.get_logger(__name__)
+
+_PASSWORD_ALPHABET = string.ascii_letters + string.digits
+
+
+def generate_temporary_password(length: int = 12) -> str:
+    return "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(length))
+
+
+async def _send_temporary_password_email(
+    sender: MessageSenderPort, *, email: str, full_name: str, temporary_password: str, reset: bool
+) -> None:
+    """Best-effort: si el correo falla no debe tumbar el alta/reset, el
+    administrador puede comunicar la contraseña por otro medio."""
+    product = get_settings().smtp_from_name
+    action = "Se restableció la contraseña de tu cuenta" if reset else "Se creó tu cuenta"
+    try:
+        await sender.send(
+            channel=MessageChannel.EMAIL,
+            recipient=email,
+            subject="Tu contraseña temporal",
+            body=(
+                f"Hola {full_name},\n\n"
+                f"{action} en {product}.\n"
+                f"Usuario: {email}\n"
+                f"Contraseña temporal: {temporary_password}\n\n"
+                "Al iniciar sesión se te pedirá establecer una nueva contraseña."
+            ),
+        )
+    except Exception:
+        logger.exception("temporary_password_email_failed", recipient=email)
+
+
+async def _send_verification_email(
+    sender: MessageSenderPort, *, email: str, full_name: str, raw_token: str
+) -> None:
+    """Best-effort: si el correo falla, el administrador puede compartir el
+    enlace por otro medio (la fila del token sigue viva)."""
+    settings = get_settings()
+    link = build_verification_link(raw_token)
+    try:
+        await sender.send(
+            channel=MessageChannel.EMAIL,
+            recipient=email,
+            subject="Confirma tu correo",
+            body=(
+                f"Hola {full_name},\n\n"
+                f"Confirma tu correo para activar tu cuenta en {settings.smtp_from_name}:\n"
+                f"{link}\n\n"
+                f"El enlace vence en {settings.email_verification_ttl_hours} horas."
+            ),
+        )
+    except Exception:
+        logger.exception("verification_email_failed", recipient=email)
+
 
 def _split_name(full_name: str) -> tuple[str, str]:
     """`lastName` es un atributo requerido en el User Profile de Keycloak
@@ -50,10 +117,14 @@ class UserService:
         users: UserRepository,
         tenants: TenantRepository,
         identity: IdentityAdminPort,
+        message_sender: MessageSenderPort,
+        verification_tokens: EmailVerificationTokenRepository,
     ) -> None:
         self._users = users
         self._tenants = tenants
         self._identity = identity
+        self._message_sender = message_sender
+        self._verification_tokens = verification_tokens
 
     async def create_user(
         self,
@@ -64,7 +135,7 @@ class UserService:
         phone: str | None,
         role: Role,
         permissions: dict[str, object] | None,
-        temporary_password: str,
+        temporary_password: str | None,
         require_password_change: bool,
         manageable_roles: frozenset[Role],
     ) -> AppUser:
@@ -77,10 +148,17 @@ class UserService:
         if tenant.status != TenantStatus.ACTIVE:
             raise TenantInactiveError()
 
+        generated_password = temporary_password is None
+        if temporary_password is None:
+            temporary_password = generate_temporary_password()
+
         first_name, last_name = _split_name(full_name)
         # `temporary_password=False` en Keycloak siempre: ese flag agrega un
         # required action (UPDATE_PASSWORD) que el login ROPC no puede
         # resolver. El "debe cambiar contraseña" se rastrea en la app.
+        # `enabled=False`: la cuenta queda sin acceso hasta que confirme su
+        # correo (ver `verify_email`); Keycloak ya rechaza el login ROPC de
+        # una cuenta deshabilitada, sin necesitar un required action.
         keycloak_id = await self._identity.create_user(
             email=email,
             first_name=first_name,
@@ -89,6 +167,7 @@ class UserService:
             password=temporary_password,
             temporary_password=False,
             tenant_id=tenant_id,
+            enabled=False,
         )
 
         user = AppUser(
@@ -100,6 +179,7 @@ class UserService:
             role=role,
             permissions=permissions,
             must_change_password=require_password_change,
+            status=UserStatus.PENDING_VERIFICATION,
         )
         try:
             created = await self._users.add(user)
@@ -117,7 +197,42 @@ class UserService:
             tenant_id=str(tenant_id),
             role=role.value,
         )
+        if generated_password:
+            await _send_temporary_password_email(
+                self._message_sender,
+                email=email,
+                full_name=full_name,
+                temporary_password=temporary_password,
+                reset=False,
+            )
+        _, raw_token = await self._verification_tokens.create(
+            tenant_id=tenant_id, user_id=created.id
+        )
+        await _send_verification_email(
+            self._message_sender, email=email, full_name=full_name, raw_token=raw_token
+        )
         return created
+
+    async def verify_email(self, raw_token: str) -> AppUser:
+        """Canjea el enlace de verificación: activa la cuenta en BD y en
+        Keycloak. Corre con sesión de plataforma (endpoint público, sin
+        contexto de tenant); el tenant lo aporta la fila del token."""
+        token = await self._verification_tokens.get_by_raw_token(raw_token)
+        if token is None or not is_token_valid(token):
+            raise InvalidVerificationTokenError()
+        user = await self._users.get(token.tenant_id, token.user_id)
+        if user is None:
+            raise InvalidVerificationTokenError()
+        if user.status != UserStatus.PENDING_VERIFICATION:
+            raise UserAlreadyVerifiedError()
+
+        token.used_at = datetime.now(UTC)
+        user.status = UserStatus.ACTIVE
+        if user.keycloak_sub:
+            await self._identity.verify_email(str(user.keycloak_sub))
+        await self._users.flush()
+        logger.info("user_email_verified", user_id=str(user.id))
+        return user
 
     async def get_user(self, tenant_id: UUID, user_id: UUID) -> AppUser:
         user = await self._users.get(tenant_id, user_id)
@@ -241,7 +356,7 @@ class UserService:
         tenant_id: UUID,
         user_id: UUID,
         *,
-        temporary_password: str,
+        temporary_password: str | None,
         require_password_change: bool,
         manageable_roles: frozenset[Role],
     ) -> None:
@@ -250,9 +365,22 @@ class UserService:
             raise CannotManageUserError()
         if user.keycloak_sub is None:
             raise UserNotFoundError()
+
+        generated_password = temporary_password is None
+        if temporary_password is None:
+            temporary_password = generate_temporary_password()
+
         await self._identity.reset_password(str(user.keycloak_sub), temporary_password, False)
         user.must_change_password = require_password_change
         await self._users.flush()
+        if generated_password:
+            await _send_temporary_password_email(
+                self._message_sender,
+                email=user.email,
+                full_name=user.full_name,
+                temporary_password=temporary_password,
+                reset=True,
+            )
 
     async def change_own_password(
         self,

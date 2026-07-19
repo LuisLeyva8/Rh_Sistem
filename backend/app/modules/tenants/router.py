@@ -9,6 +9,7 @@ from app.core.security.dependencies import require_role
 from app.core.security.keycloak import Role
 from app.core.storage import StoragePort, get_logos_storage
 from app.db.session import PlatformSession
+from app.modules.messaging.adapters import MessageSenderPort, get_message_sender
 from app.modules.tenants.repository import PlanRepository, TenantRepository
 from app.modules.tenants.schemas import (
     PlanCreate,
@@ -22,6 +23,7 @@ from app.modules.tenants.service import TenantService
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import TenantAdminCreate, UserRead, UserUpdate
 from app.modules.users.service import PLATFORM_MANAGEABLE_ROLES, UserService
+from app.modules.users.verification import EmailVerificationTokenRepository
 
 router = APIRouter(
     prefix="/api/v1/admin",
@@ -42,8 +44,15 @@ def _tenant_service(
 def _user_service(
     session: PlatformSession,
     identity: Annotated[KeycloakAdminClient, Depends(get_keycloak_admin)],
+    message_sender: Annotated[MessageSenderPort, Depends(get_message_sender)],
 ) -> UserService:
-    return UserService(UserRepository(session), TenantRepository(session), identity)
+    return UserService(
+        UserRepository(session),
+        TenantRepository(session),
+        identity,
+        message_sender,
+        EmailVerificationTokenRepository(session),
+    )
 
 
 TenantServiceDep = Annotated[TenantService, Depends(_tenant_service)]

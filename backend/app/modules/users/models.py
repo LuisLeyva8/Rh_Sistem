@@ -1,8 +1,9 @@
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Text, func
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
@@ -15,6 +16,9 @@ from app.db.base import Base, TimestampMixin
 class UserStatus(StrEnum):
     ACTIVE = "active"
     INACTIVE = "inactive"
+    # Alta pendiente de confirmar el correo: sin acceso (deshabilitado en
+    # Keycloak) hasta canjear el token de `UserEmailVerificationToken`.
+    PENDING_VERIFICATION = "pending_verification"
 
 
 class AppUser(TimestampMixin, Base):
@@ -59,4 +63,24 @@ class AppUser(TimestampMixin, Base):
     # resolver, dejando al usuario bloqueado con "Account is not fully set up".
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
+    )
+
+
+class UserEmailVerificationToken(Base):
+    """Token de verificación de correo, mismo patrón que
+    `candidate_portal.models.CandidateAccessToken`: solo se guarda el
+    SHA-256, el token en claro solo existe una vez, al emitirlo."""
+
+    __tablename__ = "user_email_verification_token"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenant.id", ondelete="RESTRICT"))
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )

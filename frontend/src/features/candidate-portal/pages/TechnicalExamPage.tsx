@@ -7,8 +7,10 @@ import { Button } from '../../../shared/components/Button';
 import { Skeleton } from '../../../shared/components/Skeleton';
 import { useToast } from '../../../shared/components/Toast';
 import { Countdown } from '../components/Countdown';
+import { DeviceCheckGate } from '../components/DeviceCheckGate';
 import { QuestionRenderer } from '../components/QuestionRenderer';
 import { requestFullscreen, useProctoring } from '../hooks/useProctoring';
+import { useProctoringMedia } from '../hooks/useProctoringMedia';
 import { useSubmitTechnicalExamAnswers, useTechnicalExamView } from '../hooks/useTechnicalExamPortal';
 import { PortalLayout } from '../PortalLayout';
 
@@ -18,11 +20,13 @@ export function TechnicalExamPage() {
   const submit = useSubmitTechnicalExamAnswers();
   const { toast } = useToast();
   const [started, setStarted] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
   const deadlineRef = useRef<number | null>(null);
 
   useProctoring(started);
+  useProctoringMedia(started, stream);
 
   if (!session) return <Navigate to="/portal/expired" replace />;
 
@@ -73,19 +77,23 @@ export function TechnicalExamPage() {
             <p className="mt-2 text-sm text-slate-500">Tendrás {view.time_limit_minutes} minutos una vez que inicies.</p>
           )}
           <p className="mt-2 text-xs text-slate-400">
-            Durante el examen se supervisa la sesión (cambios de pestaña, salida de pantalla completa). Evita salir de esta
-            página hasta terminar.
+            Durante el examen se supervisa la sesión (cambios de pestaña, salida de pantalla completa, cámara y
+            micrófono). Evita salir de esta página hasta terminar.
           </p>
-          <Button
-            className="mt-4"
-            onClick={() => {
-              requestFullscreen();
-              setStarted(true);
-            }}
-          >
-            <Maximize className="h-4 w-4" aria-hidden />
-            Comenzar examen
-          </Button>
+          <div className="mt-4">
+            <DeviceCheckGate onStreamReady={setStream}>
+              <Button
+                className="mt-4"
+                onClick={() => {
+                  requestFullscreen();
+                  setStarted(true);
+                }}
+              >
+                <Maximize className="h-4 w-4" aria-hidden />
+                Comenzar examen
+              </Button>
+            </DeviceCheckGate>
+          </div>
         </div>
       )}
 

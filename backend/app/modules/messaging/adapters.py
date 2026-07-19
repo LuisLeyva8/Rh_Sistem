@@ -67,6 +67,7 @@ class SmtpMessageSender:
         self._from_email = settings.smtp_from_email
         self._from_name = settings.smtp_from_name
         self._use_tls = settings.smtp_use_tls
+        self._timeout = settings.smtp_timeout_seconds
         self._fallback = LoggingMessageSender()
 
     async def send(
@@ -107,6 +108,7 @@ class SmtpMessageSender:
             password=self._password or None,
             use_tls=implicit_tls,
             start_tls=self._use_tls and not implicit_tls,
+            timeout=self._timeout,
         )
         logger.info("message_delivered_smtp", recipient=recipient, subject=subject)
 

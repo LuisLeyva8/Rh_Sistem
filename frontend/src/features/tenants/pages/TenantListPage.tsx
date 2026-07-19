@@ -90,6 +90,11 @@ export function TenantListPage() {
               logo_url: null,
               primary_color: values.primary_color,
               secondary_color: values.secondary_color,
+              // Personalización visual se ajusta luego desde la edición del
+              // tenant; al alta se crea con los mismos valores por defecto
+              // que usa el backend.
+              theme_style: 'minimalism',
+              text_size: 'medium',
               plan_id: values.plan_id,
               subscription_expires_at: values.subscription_expires_at,
               settings: values.settings,

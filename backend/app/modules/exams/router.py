@@ -93,7 +93,7 @@ async def update_manual_exam(
     exam_id: UUID,
     data: ManualExamCreate,
 ) -> ExamDetailRead:
-    """Reemplaza título/descripción/preguntas de un examen manual. Solo
+    """Reemplaza título/descripción/preguntas del examen (manual o IA). Solo
     mientras esté `ready` y sin candidatos asignados."""
     return ExamDetailRead.model_validate(
         await service.update_manual(tenant_id, exam_id, data)
@@ -102,9 +102,12 @@ async def update_manual_exam(
 
 @router.get("/vacancies/{vacancy_id}/technical-exams", response_model=list[ExamRead])
 async def list_vacancy_exams(
-    service: ServiceDep, tenant_id: CurrentTenantId, vacancy_id: UUID
+    service: ServiceDep,
+    tenant_id: CurrentTenantId,
+    vacancy_id: UUID,
+    include_archived: bool = False,
 ) -> list[ExamRead]:
-    exams = await service.list_by_vacancy(tenant_id, vacancy_id)
+    exams = await service.list_by_vacancy(tenant_id, vacancy_id, include_archived=include_archived)
     return [ExamRead.model_validate(e) for e in exams]
 
 
@@ -121,6 +124,13 @@ async def archive_exam(
     service: ServiceDep, tenant_id: CurrentTenantId, exam_id: UUID
 ) -> ExamRead:
     return ExamRead.model_validate(await service.archive(tenant_id, exam_id))
+
+
+@router.post("/technical-exams/{exam_id}/unarchive", response_model=ExamRead)
+async def unarchive_exam(
+    service: ServiceDep, tenant_id: CurrentTenantId, exam_id: UUID
+) -> ExamRead:
+    return ExamRead.model_validate(await service.unarchive(tenant_id, exam_id))
 
 
 # ---------------------------------------------------------------------- #

@@ -5,11 +5,16 @@ import type { ExamCreate, ExamDetailRead, ExamRead, ManualExamCreate } from '../
 const LIST_KEY = (vacancyId: string) => ['vacancies', vacancyId, 'technical-exams'] as const;
 const DETAIL_KEY = (examId: string) => ['technical-exams', 'detail', examId] as const;
 
-export function useVacancyTechnicalExams(vacancyId: string, options?: { poll?: boolean }) {
+export function useVacancyTechnicalExams(
+  vacancyId: string,
+  options?: { poll?: boolean; includeArchived?: boolean },
+) {
   return useQuery({
-    queryKey: LIST_KEY(vacancyId),
+    queryKey: options?.includeArchived ? [...LIST_KEY(vacancyId), 'archived'] : LIST_KEY(vacancyId),
     queryFn: async () => {
-      const { data } = await api.get<ExamRead[]>(`/api/v1/vacancies/${vacancyId}/technical-exams`);
+      const { data } = await api.get<ExamRead[]>(`/api/v1/vacancies/${vacancyId}/technical-exams`, {
+        params: options?.includeArchived ? { include_archived: true } : undefined,
+      });
       return data;
     },
     enabled: Boolean(vacancyId),
@@ -76,6 +81,17 @@ export function useArchiveTechnicalExam(vacancyId: string) {
   return useMutation({
     mutationFn: async (examId: string) => {
       const { data } = await api.post<ExamRead>(`/api/v1/technical-exams/${examId}/archive`);
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: LIST_KEY(vacancyId) }),
+  });
+}
+
+export function useUnarchiveTechnicalExam(vacancyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (examId: string) => {
+      const { data } = await api.post<ExamRead>(`/api/v1/technical-exams/${examId}/unarchive`);
       return data;
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: LIST_KEY(vacancyId) }),

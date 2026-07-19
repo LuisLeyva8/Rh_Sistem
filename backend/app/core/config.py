@@ -91,11 +91,20 @@ class Settings(BaseSettings):
     smtp_from_email: str = "no-reply@rh-connect.local"
     smtp_from_name: str = "RH-Talent.net"
     smtp_use_tls: bool = True
+    # Sin límite propio, un host SMTP inalcanzable cuelga el connect() hasta
+    # el timeout del job del cron (arq), tumbando el lote completo de todos
+    # los tenants en vez de solo marcar ese mensaje como failed.
+    smtp_timeout_seconds: float = 15.0
 
     # Acceso del candidato por enlace mágico (JWT propio, fuera de Keycloak).
     candidate_jwt_secret: str = "dev-candidate-jwt-secret-change-me"
     candidate_jwt_ttl_minutes: int = 15
     candidate_portal_base_url: str = "http://localhost:5173/portal"
+
+    # Verificación de correo al alta de un usuario (RH/interviewer/tenant_admin):
+    # queda pendiente y deshabilitado en Keycloak hasta canjear este enlace.
+    email_verification_ttl_hours: int = 48
+    email_verification_base_url: str = "http://localhost:5173/verify-email"
 
     # str en vez de list[str]: pydantic-settings exige JSON array estricto
     # para campos list, y paneles como Railway no dejan escribir

@@ -6,7 +6,10 @@ import { Button } from '../../../shared/components/Button';
 import { Skeleton } from '../../../shared/components/Skeleton';
 import { useToast } from '../../../shared/components/Toast';
 import { Countdown } from '../components/Countdown';
+import { DeviceCheckGate } from '../components/DeviceCheckGate';
 import { QuestionRenderer } from '../components/QuestionRenderer';
+import { useProctoring } from '../hooks/useProctoring';
+import { useProctoringMedia } from '../hooks/useProctoringMedia';
 import { usePsychometricView, useSubmitPsychometricAnswers } from '../hooks/usePsychometricPortal';
 import { PortalLayout } from '../PortalLayout';
 
@@ -15,13 +18,18 @@ export function PsychometricTestPage() {
   const { data: view, isLoading, isError } = usePsychometricView();
   const submit = useSubmitPsychometricAnswers();
   const { toast } = useToast();
+  const [started, setStarted] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
   const deadlineRef = useRef<number | null>(null);
 
+  useProctoring(started);
+  useProctoringMedia(started, stream);
+
   if (!session) return <Navigate to="/portal/expired" replace />;
 
-  if (view?.time_limit_minutes != null && deadlineRef.current == null) {
+  if (started && view?.time_limit_minutes != null && deadlineRef.current == null) {
     deadlineRef.current = Date.now() + view.time_limit_minutes * 60_000;
   }
 
@@ -61,7 +69,28 @@ export function PsychometricTestPage() {
         </div>
       )}
 
-      {view && !done && !alreadyDone && (
+      {view && !started && !done && !alreadyDone && (
+        <div className="rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-6 text-center">
+          <h1 className="text-lg font-semibold text-slate-800">{view.test_name}</h1>
+          {view.instructions && <p className="mt-2 text-sm text-slate-500">{view.instructions}</p>}
+          {view.time_limit_minutes != null && (
+            <p className="mt-2 text-sm text-slate-500">Tendrás {view.time_limit_minutes} minutos una vez que inicies.</p>
+          )}
+          <p className="mt-2 text-xs text-slate-400">
+            Durante la prueba se supervisa la sesión (cambios de pestaña, cámara y micrófono). Evita salir de esta
+            página hasta terminar.
+          </p>
+          <div className="mt-4">
+            <DeviceCheckGate onStreamReady={setStream}>
+              <Button className="mt-4" onClick={() => setStarted(true)}>
+                Comenzar prueba
+              </Button>
+            </DeviceCheckGate>
+          </div>
+        </div>
+      )}
+
+      {view && started && !done && !alreadyDone && (
         <div className="space-y-4">
           <div className="flex items-start justify-between gap-2 rounded-[var(--rc-radius-lg)] [border:var(--rc-surface-border)] [background:var(--rc-surface-bg)] shadow-[var(--rc-shadow)] backdrop-blur-[var(--rc-blur)] p-4">
             <div>

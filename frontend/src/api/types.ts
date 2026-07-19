@@ -3,7 +3,7 @@ import type { components } from './schema';
 /** Acceso corto a los schemas generados del OpenAPI del backend. */
 export type Schemas = components['schemas'];
 
-export type Me = Schemas['AuthenticatedUser'];
+export type Me = Schemas['MeRead'];
 export type VacancyRead = Schemas['VacancyRead'];
 export type VacancyCreate = Schemas['VacancyCreate'];
 export type VacancyUpdate = Schemas['VacancyUpdate'];
@@ -140,6 +140,9 @@ export type ProctoringEventType = Schemas['ProctoringEventType'];
 export type ProctoringSeverity = Schemas['ProctoringSeverity'];
 export type EventRead = Schemas['EventRead'];
 export type EvidenceUrlRead = Schemas['EvidenceUrlRead'];
+export type VideoUrlsRead = Schemas['VideoUrlsRead'];
+export type VideoEntryRead = Schemas['VideoEntryRead'];
+export type ProctoringVideoStatus = Schemas['ProctoringVideoStatus'];
 
 export type InstanceDetailRead = Schemas['InstanceDetailRead'];
 export type StepRead = Schemas['StepRead'];

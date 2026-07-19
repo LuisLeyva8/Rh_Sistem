@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth, useCurrentUser } from '../../auth/AuthContext';
 import { ROLE_LABELS } from '../../auth/roles';
+import { IdleTimeoutOverlay } from './IdleTimeoutOverlay';
 import { NAV_ITEMS } from './nav';
 import { SessionExpiredOverlay } from './SessionExpiredOverlay';
 
@@ -108,6 +109,7 @@ export function AppShell() {
       </div>
 
       <SessionExpiredOverlay />
+      <IdleTimeoutOverlay />
     </div>
   );
 }

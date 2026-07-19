@@ -16,6 +16,7 @@ from app.modules.ai.tasks import (
     grade_exam_result,
     ocr_exam_scan,
 )
+from app.modules.proctoring.tasks import consolidate_proctoring_video, verify_face_evidence
 from app.worker.cron import deliver_queued_messages, evaluate_schedule_rules, purge_audit_log
 
 logger = structlog.get_logger(__name__)
@@ -50,6 +51,8 @@ class WorkerSettings:
         grade_exam_result,
         explain_ranking,
         ocr_exam_scan,
+        consolidate_proctoring_video,
+        verify_face_evidence,
     ]
     cron_jobs = [
         # Reglas temporales (Fase 4): corrida horaria al minuto 0.

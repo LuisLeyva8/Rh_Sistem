@@ -16,7 +16,9 @@ class UserCreate(BaseModel):
     phone: str | None = None
     role: Literal[Role.RH, Role.INTERVIEWER] = Role.RH
     permissions: dict[str, Any] | None = None
-    temporary_password: str = Field(min_length=8, max_length=128)
+    # Si se omite, el sistema genera una contraseña temporal aleatoria y se
+    # la envía al usuario por correo.
+    temporary_password: str | None = Field(default=None, min_length=8, max_length=128)
     require_password_change: bool = True
 
 
@@ -26,7 +28,7 @@ class TenantAdminCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=1, max_length=200)
     phone: str | None = None
-    temporary_password: str = Field(min_length=8, max_length=128)
+    temporary_password: str | None = Field(default=None, min_length=8, max_length=128)
     require_password_change: bool = True
 
 
@@ -45,7 +47,7 @@ class UserUpdate(BaseModel):
 
 
 class PasswordReset(BaseModel):
-    temporary_password: str = Field(min_length=8, max_length=128)
+    temporary_password: str | None = Field(default=None, min_length=8, max_length=128)
     require_password_change: bool = True
 
 
@@ -85,3 +87,7 @@ class MeRead(AuthenticatedUser):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)

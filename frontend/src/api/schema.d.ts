@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/users/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Email
+         * @description Activa la cuenta tras confirmar el correo (link recibido al alta).
+         */
+        post: operations["verify_email_api_v1_users_verify_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -13,11 +33,34 @@ export interface paths {
         };
         /**
          * Read Me
-         * @description Identidad del usuario autenticado según su token de Keycloak.
+         * @description Identidad del usuario autenticado + estado de negocio (perfil app_user).
+         *
+         *     Usa una sesión propia (no `TenantScopedSession`): ese dependency exige
+         *     tenant_id y rompería /me para super_admin (usuario de plataforma).
          */
         get: operations["read_me_api_v1_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Own Password
+         * @description Cambio de contraseña self-service (requiere confirmar la actual).
+         */
+        post: operations["change_own_password_api_v1_me_change_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -59,6 +102,27 @@ export interface paths {
          * @description Alta de usuario RH o Entrevistador dentro de la empresa propia.
          */
         post: operations["create_user_api_v1_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/interviewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Interviewer Options
+         * @description Personal que puede conducir entrevistas (RH o interviewer), para el
+         *     selector de agenda. A diferencia de `/users`, RH también puede leerlo.
+         */
+        get: operations["list_interviewer_options_api_v1_users_interviewers_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -265,6 +329,31 @@ export interface paths {
         patch: operations["update_tenant_user_api_v1_admin_tenants__tenant_id__users__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/tenant/appearance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Appearance
+         * @description Color y estilo visual de la propia empresa. Cualquier usuario del tenant
+         *     lo lee (el tema se aplica a todos los roles), no solo tenant_admin.
+         */
+        get: operations["get_appearance_api_v1_tenant_appearance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Appearance
+         * @description Solo tenant_admin puede cambiar color/estilo de su empresa.
+         */
+        patch: operations["update_appearance_api_v1_tenant_appearance_patch"];
+        trace?: never;
+    };
     "/api/v1/vacancies": {
         parameters: {
             query?: never;
@@ -394,6 +483,27 @@ export interface paths {
         put?: never;
         /** Add Note */
         post: operations["add_note_api_v1_candidates__candidate_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/candidates/{candidate_id}/interview-evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Interview Evaluations
+         * @description Evaluaciones de entrevista del candidato con su contexto (tipo y
+         *     fecha), para mostrarlas de forma estructurada en el expediente.
+         */
+        get: operations["list_interview_evaluations_api_v1_candidates__candidate_id__interview_evaluations_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -988,7 +1098,7 @@ export interface paths {
         head?: never;
         /**
          * Update Manual Exam
-         * @description Reemplaza título/descripción/preguntas de un examen manual. Solo
+         * @description Reemplaza título/descripción/preguntas del examen (manual o IA). Solo
          *     mientras esté `ready` y sin candidatos asignados.
          */
         patch: operations["update_manual_exam_api_v1_technical_exams__exam_id__patch"];
@@ -1005,6 +1115,23 @@ export interface paths {
         put?: never;
         /** Archive Exam */
         post: operations["archive_exam_api_v1_technical_exams__exam_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/technical-exams/{exam_id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive Exam */
+        post: operations["unarchive_exam_api_v1_technical_exams__exam_id__unarchive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1168,7 +1295,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel Interview */
+        /**
+         * Cancel Interview
+         * @description Staff cancela cualquiera; un interviewer solo las suyas (ver `get_visible`).
+         */
         post: operations["cancel_interview_api_v1_interviews__interview_id__cancel_post"];
         delete?: never;
         options?: never;
@@ -1185,7 +1315,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark Interview No Show */
+        /**
+         * Mark Interview No Show
+         * @description Staff marca cualquiera; un interviewer solo las suyas (ver `get_visible`).
+         */
         post: operations["mark_interview_no_show_api_v1_interviews__interview_id__no_show_post"];
         delete?: never;
         options?: never;
@@ -1229,6 +1362,30 @@ export interface paths {
          *     si el tipo coincide.
          */
         post: operations["submit_evaluation_api_v1_interviews__interview_id__evaluation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Evaluation
+         * @description Corrige la propia evaluación ya enviada.
+         */
+        patch: operations["update_evaluation_api_v1_interviews__interview_id__evaluation_patch"];
+        trace?: never;
+    };
+    "/api/v1/interviews/{interview_id}/evaluation/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Evaluation
+         * @description Propia evaluación (si existe) para precargar el modal en modo edición.
+         */
+        get: operations["get_my_evaluation_api_v1_interviews__interview_id__evaluation_mine_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1492,6 +1649,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/candidate-portal/proctoring/events/video-segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Video Segment
+         * @description Pedazo (timeslice) de la grabación continua de video, subido en vivo
+         *     durante el examen/prueba (webm, máx. 8 MB por pedazo).
+         */
+        post: operations["upload_video_segment_api_v1_candidate_portal_proctoring_events_video_segments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/candidates/{candidate_id}/proctoring": {
         parameters: {
             query?: never;
@@ -1538,6 +1716,26 @@ export interface paths {
          * @description URL presignada de 15 minutos a la evidencia en MinIO.
          */
         get: operations["get_evidence_url_api_v1_proctoring_events__event_id__evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proctoring/sessions/{session_id}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Session Videos
+         * @description URLs presignadas (15 min) a los videos consolidados de la sesión.
+         */
+        get: operations["get_session_videos_api_v1_proctoring_sessions__session_id__videos_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1621,7 +1819,7 @@ export interface components {
          * AiOperation
          * @enum {string}
          */
-        AiOperation: "cv_analysis" | "exam_generation" | "exam_grading" | "ranking_explanation" | "exam_ocr";
+        AiOperation: "cv_analysis" | "exam_generation" | "exam_grading" | "ranking_explanation" | "exam_ocr" | "face_verification";
         /** AnalysisQueuedResponse */
         AnalysisQueuedResponse: {
             /**
@@ -1718,24 +1916,6 @@ export interface components {
             created_at: string;
         };
         /**
-         * AuthenticatedUser
-         * @description Identidad extraída de un JWT de Keycloak válido.
-         */
-        AuthenticatedUser: {
-            /** Sub */
-            sub: string;
-            /** Username */
-            username?: string | null;
-            /** Email */
-            email?: string | null;
-            /** Full Name */
-            full_name?: string | null;
-            /** Roles */
-            roles: components["schemas"]["Role"][];
-            /** Tenant Id */
-            tenant_id?: string | null;
-        };
-        /**
          * BlockDefinition
          * @description Definición de un bloque al armar la plantilla. La posición la da el
          *     orden de la lista; la config se valida contra el schema del tipo.
@@ -1802,6 +1982,18 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_upload_video_segment_api_v1_candidate_portal_proctoring_events_video_segments_post */
+        Body_upload_video_segment_api_v1_candidate_portal_proctoring_events_video_segments_post: {
+            /**
+             * Recording Id
+             * Format: uuid
+             */
+            recording_id: string;
+            /** Sequence Number */
+            sequence_number: number;
+            /** File */
+            file: string;
+        };
         /** CandidateCreate */
         CandidateCreate: {
             /**
@@ -1829,6 +2021,52 @@ export interface components {
              * @default false
              */
             notify_candidate: boolean;
+        };
+        /**
+         * CandidateInterviewEvaluationRead
+         * @description Evaluación de una entrevista del candidato, con el contexto de la
+         *     entrevista para mostrarla sin tener que cruzarla a mano con `/interviews`.
+         */
+        CandidateInterviewEvaluationRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Interview Id
+             * Format: uuid
+             */
+            interview_id: string;
+            interview_kind: components["schemas"]["InterviewKind"];
+            /**
+             * Interview Scheduled At
+             * Format: date-time
+             */
+            interview_scheduled_at: string;
+            /**
+             * Evaluator Id
+             * Format: uuid
+             */
+            evaluator_id: string;
+            /** Scores */
+            scores: {
+                [key: string]: number;
+            };
+            /** Overall Score */
+            overall_score: string;
+            recommendation: components["schemas"]["Recommendation"];
+            /** Strengths */
+            strengths: string | null;
+            /** Weaknesses */
+            weaknesses: string | null;
+            /** Comments */
+            comments: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** CandidateRead */
         CandidateRead: {
@@ -1895,6 +2133,13 @@ export interface components {
             whatsapp?: string | null;
             /** Photo Url */
             photo_url?: string | null;
+        };
+        /** ChangePasswordRequest */
+        ChangePasswordRequest: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
         };
         /**
          * ConditionField
@@ -2274,6 +2519,20 @@ export interface components {
             purpose: components["schemas"]["TokenPurpose"];
             /** Candidate Name */
             candidate_name: string;
+            theme_style: components["schemas"]["TenantThemeStyle"];
+            text_size: components["schemas"]["TenantTextSize"];
+            /** Primary Color */
+            primary_color: string | null;
+            /** Secondary Color */
+            secondary_color: string | null;
+            /** Title Color */
+            title_color: string | null;
+            /** Subtitle Color */
+            subtitle_color: string | null;
+            /** Button Text Color */
+            button_text_color: string | null;
+            /** Input Text Color */
+            input_text_color: string | null;
         };
         /** ExecutionLogRead */
         ExecutionLogRead: {
@@ -2456,6 +2715,21 @@ export interface components {
             notes?: string | null;
         };
         /**
+         * InterviewerOption
+         * @description Vista mínima para el selector de entrevistador (RH no ve el listado
+         *     completo de usuarios, solo id/nombre/rol de quienes pueden entrevistar).
+         */
+        InterviewerOption: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            role: components["schemas"]["Role"];
+        };
+        /**
          * ManualExamCreate
          * @description Usado tanto para crear como para editar (reemplazo completo) un
          *     examen manual — no hace falta un schema de update separado.
@@ -2483,6 +2757,29 @@ export interface components {
         ManualGradeRequest: {
             /** Grades */
             grades: components["schemas"]["ManualGradeItem"][];
+        };
+        /**
+         * MeRead
+         * @description Identidad del token + estado de negocio (perfil `app_user`).
+         */
+        MeRead: {
+            /** Sub */
+            sub: string;
+            /** Username */
+            username?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Roles */
+            roles: components["schemas"]["Role"][];
+            /** Tenant Id */
+            tenant_id?: string | null;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
         };
         /**
          * MeetingProvider
@@ -2685,7 +2982,7 @@ export interface components {
         /** PasswordReset */
         PasswordReset: {
             /** Temporary Password */
-            temporary_password: string;
+            temporary_password?: string | null;
             /**
              * Require Password Change
              * @default true
@@ -2799,7 +3096,7 @@ export interface components {
          * ProctoringEventType
          * @enum {string}
          */
-        ProctoringEventType: "tab_switch" | "window_blur" | "fullscreen_exit" | "face_missing" | "multiple_faces" | "forbidden_device" | "paste" | "other";
+        ProctoringEventType: "tab_switch" | "window_blur" | "fullscreen_exit" | "face_missing" | "multiple_faces" | "forbidden_device" | "paste" | "voice_detected" | "camera_lost" | "other";
         /**
          * ProctoringSessionStatus
          * @enum {string}
@@ -2810,6 +3107,11 @@ export interface components {
          * @enum {string}
          */
         ProctoringSeverity: "low" | "medium" | "high";
+        /**
+         * ProctoringVideoStatus
+         * @enum {string}
+         */
+        ProctoringVideoStatus: "not_recorded" | "recording" | "consolidating" | "ready" | "failed";
         /**
          * PsychometricView
          * @description Lo que ve el candidato: preguntas sin puntajes, nunca el score.
@@ -3100,11 +3402,10 @@ export interface components {
              * Format: uuid
              */
             candidate_id: string;
-            /**
-             * Exam Result Id
-             * Format: uuid
-             */
-            exam_result_id: string;
+            /** Exam Result Id */
+            exam_result_id: string | null;
+            /** Psychometric Result Id */
+            psychometric_result_id: string | null;
             status: components["schemas"]["ProctoringSessionStatus"];
             /**
              * Started At
@@ -3115,6 +3416,7 @@ export interface components {
             ended_at: string | null;
             /** Integrity Score */
             integrity_score: string | null;
+            video_status: components["schemas"]["ProctoringVideoStatus"];
             /** Events */
             events: components["schemas"]["EventRead"][];
             /** Live Integrity Score */
@@ -3132,11 +3434,10 @@ export interface components {
              * Format: uuid
              */
             candidate_id: string;
-            /**
-             * Exam Result Id
-             * Format: uuid
-             */
-            exam_result_id: string;
+            /** Exam Result Id */
+            exam_result_id: string | null;
+            /** Psychometric Result Id */
+            psychometric_result_id: string | null;
             status: components["schemas"]["ProctoringSessionStatus"];
             /**
              * Started At
@@ -3147,6 +3448,7 @@ export interface components {
             ended_at: string | null;
             /** Integrity Score */
             integrity_score: string | null;
+            video_status: components["schemas"]["ProctoringVideoStatus"];
         };
         /** SessionStartResponse */
         SessionStartResponse: {
@@ -3363,12 +3665,59 @@ export interface components {
             /** Phone */
             phone?: string | null;
             /** Temporary Password */
-            temporary_password: string;
+            temporary_password?: string | null;
             /**
              * Require Password Change
              * @default true
              */
             require_password_change: boolean;
+        };
+        /**
+         * TenantAppearanceRead
+         * @description Vista acotada para autoservicio del tenant_admin: sin plan/status/settings.
+         */
+        TenantAppearanceRead: {
+            theme_style: components["schemas"]["TenantThemeStyle"];
+            text_size: components["schemas"]["TenantTextSize"];
+            /** Primary Color */
+            primary_color: string | null;
+            /** Secondary Color */
+            secondary_color: string | null;
+            /** Title Color */
+            title_color: string | null;
+            /** Subtitle Color */
+            subtitle_color: string | null;
+            /** Button Text Color */
+            button_text_color: string | null;
+            /** Input Text Color */
+            input_text_color: string | null;
+            /** Nav Bg Color */
+            nav_bg_color: string | null;
+            /** Nav Text Color */
+            nav_text_color: string | null;
+            /** Logo Url */
+            logo_url: string | null;
+        };
+        /** TenantAppearanceUpdate */
+        TenantAppearanceUpdate: {
+            theme_style?: components["schemas"]["TenantThemeStyle"] | null;
+            text_size?: components["schemas"]["TenantTextSize"] | null;
+            /** Primary Color */
+            primary_color?: string | null;
+            /** Secondary Color */
+            secondary_color?: string | null;
+            /** Title Color */
+            title_color?: string | null;
+            /** Subtitle Color */
+            subtitle_color?: string | null;
+            /** Button Text Color */
+            button_text_color?: string | null;
+            /** Input Text Color */
+            input_text_color?: string | null;
+            /** Nav Bg Color */
+            nav_bg_color?: string | null;
+            /** Nav Text Color */
+            nav_text_color?: string | null;
         };
         /** TenantCreate */
         TenantCreate: {
@@ -3382,6 +3731,22 @@ export interface components {
             primary_color?: string | null;
             /** Secondary Color */
             secondary_color?: string | null;
+            /** @default minimalism */
+            theme_style: components["schemas"]["TenantThemeStyle"];
+            /** @default medium */
+            text_size: components["schemas"]["TenantTextSize"];
+            /** Title Color */
+            title_color?: string | null;
+            /** Subtitle Color */
+            subtitle_color?: string | null;
+            /** Button Text Color */
+            button_text_color?: string | null;
+            /** Input Text Color */
+            input_text_color?: string | null;
+            /** Nav Bg Color */
+            nav_bg_color?: string | null;
+            /** Nav Text Color */
+            nav_text_color?: string | null;
             /**
              * Plan Id
              * Format: uuid
@@ -3411,6 +3776,20 @@ export interface components {
             primary_color: string | null;
             /** Secondary Color */
             secondary_color: string | null;
+            theme_style: components["schemas"]["TenantThemeStyle"];
+            text_size: components["schemas"]["TenantTextSize"];
+            /** Title Color */
+            title_color: string | null;
+            /** Subtitle Color */
+            subtitle_color: string | null;
+            /** Button Text Color */
+            button_text_color: string | null;
+            /** Input Text Color */
+            input_text_color: string | null;
+            /** Nav Bg Color */
+            nav_bg_color: string | null;
+            /** Nav Text Color */
+            nav_text_color: string | null;
             /**
              * Plan Id
              * Format: uuid
@@ -3434,6 +3813,16 @@ export interface components {
          * @enum {string}
          */
         TenantStatus: "active" | "suspended" | "blocked_payment" | "cancelled";
+        /**
+         * TenantTextSize
+         * @enum {string}
+         */
+        TenantTextSize: "small" | "medium" | "large";
+        /**
+         * TenantThemeStyle
+         * @enum {string}
+         */
+        TenantThemeStyle: "minimalism" | "neumorphism" | "skeuomorphism" | "aurora" | "illustrative" | "glassmorphism" | "claymorphism" | "liquid_glass";
         /** TenantUpdate */
         TenantUpdate: {
             /** Name */
@@ -3446,6 +3835,20 @@ export interface components {
             primary_color?: string | null;
             /** Secondary Color */
             secondary_color?: string | null;
+            theme_style?: components["schemas"]["TenantThemeStyle"] | null;
+            text_size?: components["schemas"]["TenantTextSize"] | null;
+            /** Title Color */
+            title_color?: string | null;
+            /** Subtitle Color */
+            subtitle_color?: string | null;
+            /** Button Text Color */
+            button_text_color?: string | null;
+            /** Input Text Color */
+            input_text_color?: string | null;
+            /** Nav Bg Color */
+            nav_bg_color?: string | null;
+            /** Nav Text Color */
+            nav_text_color?: string | null;
             /** Plan Id */
             plan_id?: string | null;
             status?: components["schemas"]["TenantStatus"] | null;
@@ -3599,7 +4002,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /** Temporary Password */
-            temporary_password: string;
+            temporary_password?: string | null;
             /**
              * Require Password Change
              * @default true
@@ -3628,6 +4031,8 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             deactivated_by: components["schemas"]["Role"] | null;
+            /** Must Change Password */
+            must_change_password: boolean;
             /**
              * Created At
              * Format: date-time
@@ -3638,7 +4043,7 @@ export interface components {
          * UserStatus
          * @enum {string}
          */
-        UserStatus: "active" | "inactive";
+        UserStatus: "active" | "inactive" | "pending_verification";
         /** UserUpdate */
         UserUpdate: {
             /** Email */
@@ -3816,6 +4221,36 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VerifyEmailRequest */
+        VerifyEmailRequest: {
+            /** Token */
+            token: string;
+        };
+        /** VideoEntryRead */
+        VideoEntryRead: {
+            /**
+             * Recording Id
+             * Format: uuid
+             */
+            recording_id: string;
+            /** Url */
+            url: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+        };
+        /** VideoUrlsRead */
+        VideoUrlsRead: {
+            /** Videos */
+            videos: components["schemas"]["VideoEntryRead"][];
+        };
         /**
          * WorkMode
          * @enum {string}
@@ -3942,6 +4377,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    verify_email_api_v1_users_verify_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_me_api_v1_me_get: {
         parameters: {
             query?: never;
@@ -3957,7 +4425,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthenticatedUser"];
+                    "application/json": components["schemas"]["MeRead"];
+                };
+            };
+        };
+    };
+    change_own_password_api_v1_me_change_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4045,6 +4544,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_interviewer_options_api_v1_users_interviewers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewerOption"][];
                 };
             };
         };
@@ -4582,6 +5101,59 @@ export interface operations {
             };
         };
     };
+    get_appearance_api_v1_tenant_appearance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantAppearanceRead"];
+                };
+            };
+        };
+    };
+    update_appearance_api_v1_tenant_appearance_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantAppearanceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantAppearanceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_vacancies_api_v1_vacancies_get: {
         parameters: {
             query?: {
@@ -4967,6 +5539,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_interview_evaluations_api_v1_candidates__candidate_id__interview_evaluations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateInterviewEvaluationRead"][];
                 };
             };
             /** @description Validation Error */
@@ -6243,7 +6846,9 @@ export interface operations {
     };
     list_vacancy_exams_api_v1_vacancies__vacancy_id__technical_exams_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_archived?: boolean;
+            };
             header?: never;
             path: {
                 vacancy_id: string;
@@ -6409,6 +7014,37 @@ export interface operations {
         };
     };
     archive_exam_api_v1_technical_exams__exam_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_exam_api_v1_technical_exams__exam_id__unarchive_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -6864,6 +7500,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_evaluation_api_v1_interviews__interview_id__evaluation_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_evaluation_api_v1_interviews__interview_id__evaluation_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationRead"] | null;
                 };
             };
             /** @description Validation Error */
@@ -7409,6 +8111,37 @@ export interface operations {
             };
         };
     };
+    upload_video_segment_api_v1_candidate_portal_proctoring_events_video_segments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_video_segment_api_v1_candidate_portal_proctoring_events_video_segments_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_candidate_sessions_api_v1_candidates__candidate_id__proctoring_get: {
         parameters: {
             query?: never;
@@ -7489,6 +8222,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvidenceUrlRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_videos_api_v1_proctoring_sessions__session_id__videos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoUrlsRead"];
                 };
             };
             /** @description Validation Error */

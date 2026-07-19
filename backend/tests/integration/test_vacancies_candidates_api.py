@@ -3,11 +3,24 @@ from typing import Any
 from httpx import AsyncClient
 
 from tests.conftest import TokenFactory
-from tests.integration.conftest import FakeIdentityAdmin
+from tests.integration.conftest import (
+    FakeIdentityAdmin,
+    extract_verification_token,
+    latest_message_sender,
+)
 
 
 def _auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+async def _verify_email(client: AsyncClient, email: str) -> None:
+    """Los usuarios de alta (RH/interviewer/tenant_admin) quedan pendientes
+    de validación: para usarlos como actor en pruebas hay que canjear el
+    enlace que recibieron, igual que en el flujo real."""
+    token = extract_verification_token(latest_message_sender(), email)
+    response = await client.post("/api/v1/users/verify-email", json={"token": token})
+    assert response.status_code == 200, response.text
 
 
 VACANCY_PAYLOAD: dict[str, Any] = {
@@ -71,6 +84,8 @@ async def _setup_env(
     )
     assert admin.status_code == 201, admin.text
     admin_sub = fake_identity.created[-1]["id"]
+    admin_email = f"admin@{name.lower()}.mx"
+    await _verify_email(client, admin_email)
     admin_token = make_token(roles=["tenant_admin"], tenant_id=tenant_id, sub=admin_sub)
 
     rh = await client.post(
@@ -85,6 +100,7 @@ async def _setup_env(
     )
     assert rh.status_code == 201, rh.text
     rh_sub = fake_identity.created[-1]["id"]
+    await _verify_email(client, f"rh@{name.lower()}.mx")
     rh_token = make_token(roles=["rh"], tenant_id=tenant_id, sub=rh_sub)
 
     return Env(tenant_id, admin_token, admin.json()["id"], rh_token, rh.json()["id"])

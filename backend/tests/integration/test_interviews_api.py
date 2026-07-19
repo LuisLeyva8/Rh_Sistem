@@ -8,7 +8,7 @@ from tests.integration.test_psychometrics_portal_api import (
     _open_vacancy,
     _register_candidate,
 )
-from tests.integration.test_vacancies_candidates_api import Env, _auth, _setup_env
+from tests.integration.test_vacancies_candidates_api import Env, _auth, _setup_env, _verify_email
 
 
 async def _interviewer(
@@ -31,6 +31,7 @@ async def _interviewer(
     )
     assert created.status_code == 201, created.text
     sub = fake_identity.created[-1]["id"]
+    await _verify_email(client, email)
     token = make_token(roles=["interviewer"], tenant_id=env.tenant_id, sub=sub)
     return created.json()["id"], token
 

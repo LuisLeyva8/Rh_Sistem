@@ -48,7 +48,9 @@ export function EditUserModal({ open, onClose, onSubmit, submitting, user, roleO
     fullName.trim() &&
     fullName.length <= MAX_FULL_NAME &&
     role &&
-    (!changePassword || (temporaryPassword.length >= 8 && temporaryPassword.length <= MAX_PASSWORD));
+    (!changePassword ||
+      temporaryPassword.length === 0 ||
+      (temporaryPassword.length >= 8 && temporaryPassword.length <= MAX_PASSWORD));
 
   return (
     <Modal open={open} onClose={onClose} title="Editar usuario">
@@ -99,9 +101,8 @@ export function EditUserModal({ open, onClose, onSubmit, submitting, user, roleO
           <>
             <TextField
               label="Contraseña temporal"
-              required
               maxLength={MAX_PASSWORD}
-              placeholder="Mínimo 8 caracteres"
+              placeholder="Vacío = se genera y envía por correo automáticamente"
               value={temporaryPassword}
               onChange={(event) => setTemporaryPassword(event.target.value)}
             />
@@ -133,7 +134,10 @@ export function EditUserModal({ open, onClose, onSubmit, submitting, user, roleO
                   ? { permissions: { ...user?.permissions, can_create_vacancies: canCreateVacancies } }
                   : {}),
                 ...(changePassword
-                  ? { temporary_password: temporaryPassword, require_password_change: requirePasswordChange }
+                  ? {
+                      temporary_password: temporaryPassword.trim() || null,
+                      require_password_change: requirePasswordChange,
+                    }
                   : {}),
               })
             }

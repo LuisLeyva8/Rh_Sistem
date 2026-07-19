@@ -133,9 +133,9 @@ class ExamService:
     async def update_manual(
         self, tenant_id: UUID, exam_id: UUID, data: ManualExamCreate
     ) -> TechnicalExam:
+        """Reemplaza título/descripción/preguntas. Aplica a exámenes manuales
+        e IA por igual, mientras estén `ready` y sin candidatos asignados."""
         exam = await self.get(tenant_id, exam_id)
-        if exam.source != ExamSource.MANUAL:
-            raise ExamNotEditableError("not_manual")
         if exam.status != ExamStatus.READY:
             raise ExamNotEditableError("not_ready")
         if await self._results.has_assignments(tenant_id, exam_id):
@@ -160,11 +160,13 @@ class ExamService:
         return exam
 
     async def list_by_vacancy(
-        self, tenant_id: UUID, vacancy_id: UUID
+        self, tenant_id: UUID, vacancy_id: UUID, *, include_archived: bool = False
     ) -> builtins.list[TechnicalExam]:
         if await self._vacancies.get(tenant_id, vacancy_id) is None:
             raise VacancyNotFoundError()
-        return await self._exams.list_by_vacancy(tenant_id, vacancy_id)
+        return await self._exams.list_by_vacancy(
+            tenant_id, vacancy_id, include_archived=include_archived
+        )
 
     async def archive(self, tenant_id: UUID, exam_id: UUID) -> TechnicalExam:
         """Saca el examen de la biblioteca; las aplicaciones ya asignadas
@@ -173,6 +175,16 @@ class ExamService:
         exam.status = ExamStatus.ARCHIVED
         await self._exams.flush()
         logger.info("technical_exam_archived", exam_id=str(exam_id))
+        return exam
+
+    async def unarchive(self, tenant_id: UUID, exam_id: UUID) -> TechnicalExam:
+        """Regresa el examen archivado a la biblioteca activa como `ready`."""
+        exam = await self.get(tenant_id, exam_id)
+        if exam.status != ExamStatus.ARCHIVED:
+            raise ExamNotEditableError("not_archived")
+        exam.status = ExamStatus.READY
+        await self._exams.flush()
+        logger.info("technical_exam_unarchived", exam_id=str(exam_id))
         return exam
 
 
