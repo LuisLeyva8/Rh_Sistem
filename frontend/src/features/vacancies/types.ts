@@ -51,6 +51,7 @@ export const SOURCE_LABELS: Record<RecruitmentSource, string> = {
   internal: 'Interna',
   facebook: 'Facebook',
   manual: 'Manual',
+  public_board: 'Bolsa de trabajo',
 };
 
 /** Options `{value,label}` para selects, derivadas de los labels. */

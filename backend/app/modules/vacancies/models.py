@@ -4,6 +4,7 @@ from enum import StrEnum
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -52,6 +53,8 @@ class RecruitmentSource(StrEnum):
     INTERNAL = "internal"
     FACEBOOK = "facebook"
     MANUAL = "manual"
+    # Postulación propia desde la bolsa de trabajo pública (sin cuenta).
+    PUBLIC_BOARD = "public_board"
 
 
 class VacancyStatus(StrEnum):
@@ -89,6 +92,9 @@ class Vacancy(TimestampMixin, Base):
     title: Mapped[str] = mapped_column(Text)
     area: Mapped[str | None] = mapped_column(Text)
     department: Mapped[str | None] = mapped_column(Text)
+    # Ciudad/región mostrada en la bolsa de trabajo pública (distinta de
+    # `area`/`department`, que son unidades organizacionales internas).
+    location: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text)
     requirements: Mapped[str | None] = mapped_column(Text)
 
@@ -120,6 +126,11 @@ class Vacancy(TimestampMixin, Base):
     )
     opens_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closes_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Publicación en la bolsa de trabajo pública: opt-in explícito, separado
+    # de `status == open` (una vacante puede estar abierta internamente sin
+    # exponerse al público, ej. reclutamiento confidencial).
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     # Plantilla de workflow aplicada a los candidatos que se registren en
     # esta vacante (Fase 4). Debe estar publicada al asignarla.

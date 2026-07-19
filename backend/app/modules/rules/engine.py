@@ -18,6 +18,7 @@ from uuid import UUID
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.ai.queue import JobQueuePort
 from app.modules.candidates.models import Candidate, CandidateStateHistory, StateTrigger
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.state_machine import TERMINAL_STATES, validate_transition
@@ -31,6 +32,7 @@ from app.modules.rules.models import Rule, RuleEventType, RuleExecutionLog, Rule
 from app.modules.rules.repository import RuleRepository
 from app.modules.rules.schemas import (
     AdvanceWorkflowAction,
+    AnalyzeCvAction,
     SendMessageAction,
     TransitionStateAction,
     action_adapter,
@@ -46,7 +48,10 @@ logger = structlog.get_logger(__name__)
 
 class RulesEngine:
     def __init__(
-        self, session: AsyncSession, workflow_engine: WorkflowEngine | None = None
+        self,
+        session: AsyncSession,
+        workflow_engine: WorkflowEngine | None = None,
+        queue: JobQueuePort | None = None,
     ) -> None:
         self._session = session
         self._rules = RuleRepository(session)
@@ -54,6 +59,7 @@ class RulesEngine:
         self._psychometric_results = PsychometricResultRepository(session)
         self._exam_results = ExamResultRepository(session)
         self._workflows = workflow_engine or WorkflowEngine(session)
+        self._queue = queue
 
     async def on_state_changed(self, candidate: Candidate) -> None:
         rules = await self._rules.list_active(candidate.tenant_id, RuleEventType.STATE_CHANGED)
@@ -122,6 +128,8 @@ class RulesEngine:
                 return self._transition(rule, candidate, action)
             if isinstance(action, AdvanceWorkflowAction):
                 return await self._advance_workflow(rule, candidate)
+            if isinstance(action, AnalyzeCvAction):
+                return await self._analyze_cv(candidate)
             if isinstance(action, SendMessageAction):
                 return await self._send_message(candidate, action)
             return RuleOutcome.ERROR, "unknown action type"
@@ -172,6 +180,19 @@ class RulesEngine:
             RuleOutcome.SUCCESS,
             f"message '{action.template_code}' queued via {message.channel.value}",
         )
+
+    async def _analyze_cv(self, candidate: Candidate) -> tuple[RuleOutcome, str | None]:
+        """Encola `analyze_candidate_cv` (mismo job del upload de CV o del
+        botón manual): sin CV o candidato ya analizado, el worker lo
+        resuelve sin error, igual que esas otras dos vías."""
+        if self._queue is None:
+            return RuleOutcome.SKIPPED, "job queue not configured"
+        await self._queue.enqueue(
+            "analyze_candidate_cv",
+            tenant_id=str(candidate.tenant_id),
+            candidate_id=str(candidate.id),
+        )
+        return RuleOutcome.SUCCESS, "cv analysis queued"
 
     async def _advance_workflow(
         self, rule: Rule, candidate: Candidate

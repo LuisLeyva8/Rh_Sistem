@@ -3,7 +3,7 @@ from typing import Any
 from httpx import AsyncClient
 
 from tests.conftest import TokenFactory
-from tests.integration.conftest import FakeIdentityAdmin
+from tests.integration.conftest import FakeIdentityAdmin, FakeJobQueue
 from tests.integration.test_vacancies_candidates_api import (
     VACANCY_PAYLOAD,
     Env,
@@ -505,3 +505,52 @@ async def test_rule_crud_and_send_message_stub(
     assert deleted.status_code == 204
     listing = await client.get("/api/v1/rules", headers=_auth(env.admin_token))
     assert listing.json()["total"] == 0
+
+
+async def test_rule_analyze_cv_action(
+    client: AsyncClient,
+    make_token: TokenFactory,
+    fake_identity: FakeIdentityAdmin,
+    fake_queue: FakeJobQueue,
+) -> None:
+    env = await _setup_env(client, make_token, fake_identity)
+    vacancy = await client.post(
+        "/api/v1/vacancies", json=VACANCY_PAYLOAD, headers=_auth(env.admin_token)
+    )
+    vacancy_id = vacancy.json()["id"]
+    await client.patch(
+        f"/api/v1/vacancies/{vacancy_id}", json={"status": "open"}, headers=_auth(env.admin_token)
+    )
+
+    rule = await client.post(
+        "/api/v1/rules",
+        json={
+            "name": "Invitado dispara análisis de CV",
+            "event_type": "state_changed",
+            "condition": {"field": "state", "op": "eq", "value": "invited"},
+            "action": {"type": "analyze_cv"},
+        },
+        headers=_auth(env.admin_token),
+    )
+    assert rule.status_code == 201, rule.text
+    rule_id = rule.json()["id"]
+
+    candidate_id = await _register_candidate(client, env, vacancy_id)
+    moved = await client.post(
+        f"/api/v1/candidates/{candidate_id}/transition",
+        json={"to_state": "invited"},
+        headers=_auth(env.rh_token),
+    )
+    assert moved.status_code == 200, moved.text
+
+    assert (
+        "analyze_candidate_cv",
+        {"tenant_id": env.tenant_id, "candidate_id": candidate_id},
+    ) in fake_queue.jobs
+
+    executions = await client.get(
+        f"/api/v1/rules/{rule_id}/executions", headers=_auth(env.admin_token)
+    )
+    assert executions.status_code == 200
+    assert len(executions.json()) == 1
+    assert executions.json()[0]["outcome"] == "success"

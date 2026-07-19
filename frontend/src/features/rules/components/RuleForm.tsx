@@ -106,7 +106,9 @@ export function RuleForm({ rule, onSubmit, submitting, onCancel }: RuleFormProps
         ? { type: 'transition_state', to_state: action.toState as CandidateState }
         : action.type === 'advance_workflow'
           ? { type: 'advance_workflow' }
-          : { type: 'send_message', channel: action.channel, template_code: action.templateCode.trim() };
+          : action.type === 'analyze_cv'
+            ? { type: 'analyze_cv' }
+            : { type: 'send_message', channel: action.channel, template_code: action.templateCode.trim() };
 
     onSubmit({
       name: name.trim(),

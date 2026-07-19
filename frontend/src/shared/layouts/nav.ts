@@ -5,6 +5,7 @@ import {
   ClipboardList,
   CreditCard,
   FileSearch,
+  Globe,
   LayoutDashboard,
   Library,
   MessagesSquare,
@@ -49,4 +50,5 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Reportes', path: '/reports', icon: FileSearch, roles: ['tenant_admin', 'rh'] },
   { label: 'Auditoría', path: '/audit', icon: ScrollText, roles: ['tenant_admin'] },
   { label: 'Apariencia', path: '/settings/appearance', icon: Palette, roles: ['tenant_admin'] },
+  { label: 'Perfil público', path: '/settings/public-profile', icon: Globe, roles: ['tenant_admin'] },
 ];

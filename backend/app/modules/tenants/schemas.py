@@ -43,8 +43,13 @@ class PlanRead(BaseModel):
 HEX_COLOR_PATTERN = r"^#[0-9A-Fa-f]{6}$"
 
 
+SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
+
+
 class TenantCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+    # Autogenerado del nombre si se omite (ver TenantService.create_tenant).
+    slug: str | None = Field(default=None, min_length=3, max_length=80, pattern=SLUG_PATTERN)
     legal_name: str | None = None
     logo_url: str | None = None
     primary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
@@ -64,6 +69,7 @@ class TenantCreate(BaseModel):
 
 class TenantUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
+    slug: str | None = Field(default=None, min_length=3, max_length=80, pattern=SLUG_PATTERN)
     legal_name: str | None = None
     logo_url: str | None = None
     primary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
@@ -87,6 +93,7 @@ class TenantRead(BaseModel):
 
     id: UUID
     name: str
+    slug: str
     legal_name: str | None
     logo_url: str | None
     primary_color: str | None

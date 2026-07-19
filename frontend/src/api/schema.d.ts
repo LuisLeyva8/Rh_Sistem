@@ -1830,6 +1830,18 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /**
+         * AnalyzeCvAction
+         * @description (Re)encola el análisis IA del CV — el mismo job que dispara la subida
+         *     de CV o el botón manual `POST /ai-analysis`.
+         */
+        AnalyzeCvAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "analyze_cv";
+        };
         /** AssignExamRequest */
         AssignExamRequest: {
             /**
@@ -3200,7 +3212,7 @@ export interface components {
          * @description Origen de la vacante o del candidato. Compartido con candidates.
          * @enum {string}
          */
-        RecruitmentSource: "indeed" | "occ" | "computrabajo" | "linkedin" | "internal" | "facebook" | "manual";
+        RecruitmentSource: "indeed" | "occ" | "computrabajo" | "linkedin" | "internal" | "facebook" | "manual" | "public_board";
         /**
          * ReportEventsRequest
          * @description El candidato reporta tipos de evento; la severidad y la penalización
@@ -3278,7 +3290,7 @@ export interface components {
             /** Condition */
             condition: components["schemas"]["ConditionLeaf"] | components["schemas"]["ConditionGroup"];
             /** Action */
-            action: components["schemas"]["TransitionStateAction"] | components["schemas"]["AdvanceWorkflowAction"] | components["schemas"]["SendMessageAction"];
+            action: components["schemas"]["TransitionStateAction"] | components["schemas"]["AdvanceWorkflowAction"] | components["schemas"]["AnalyzeCvAction"] | components["schemas"]["SendMessageAction"];
             /**
              * Is Active
              * @default true
@@ -3346,7 +3358,7 @@ export interface components {
             /** Condition */
             condition?: components["schemas"]["ConditionLeaf"] | components["schemas"]["ConditionGroup"] | null;
             /** Action */
-            action?: (components["schemas"]["TransitionStateAction"] | components["schemas"]["AdvanceWorkflowAction"] | components["schemas"]["SendMessageAction"]) | null;
+            action?: (components["schemas"]["TransitionStateAction"] | components["schemas"]["AdvanceWorkflowAction"] | components["schemas"]["AnalyzeCvAction"] | components["schemas"]["SendMessageAction"]) | null;
             /** Is Active */
             is_active?: boolean | null;
         };
@@ -4071,6 +4083,8 @@ export interface components {
             area?: string | null;
             /** Department */
             department?: string | null;
+            /** Location */
+            location?: string | null;
             /** Description */
             description: string;
             /** Requirements */
@@ -4098,6 +4112,11 @@ export interface components {
             positions_count: number;
             /** @default manual */
             source: components["schemas"]["RecruitmentSource"];
+            /**
+             * Is Public
+             * @default false
+             */
+            is_public: boolean;
             /** Opens At */
             opens_at?: string | null;
             /** Closes At */
@@ -4132,6 +4151,8 @@ export interface components {
             area: string | null;
             /** Department */
             department: string | null;
+            /** Location */
+            location: string | null;
             /** Description */
             description: string;
             /** Requirements */
@@ -4152,6 +4173,8 @@ export interface components {
             /** Positions Count */
             positions_count: number;
             source: components["schemas"]["RecruitmentSource"];
+            /** Is Public */
+            is_public: boolean;
             status: components["schemas"]["VacancyStatus"];
             /** Opens At */
             opens_at: string | null;
@@ -4178,6 +4201,8 @@ export interface components {
             area?: string | null;
             /** Department */
             department?: string | null;
+            /** Location */
+            location?: string | null;
             /** Description */
             description?: string | null;
             /** Requirements */
@@ -4198,6 +4223,8 @@ export interface components {
             /** Positions Count */
             positions_count?: number | null;
             source?: components["schemas"]["RecruitmentSource"] | null;
+            /** Is Public */
+            is_public?: boolean | null;
             status?: components["schemas"]["VacancyStatus"] | null;
             /** Opens At */
             opens_at?: string | null;

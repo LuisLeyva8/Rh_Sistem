@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import ConflictError
 from app.core.pagination import PageParams
+from app.core.slugify import slugify
 from app.core.storage import StoragePort
 from app.core.uploads import validate_file_signature
 from app.modules.documents.exceptions import FileTooLargeError, UnsupportedFileTypeError
@@ -62,11 +63,24 @@ class TenantService:
         plan = await self._plans.get(data.plan_id)
         if plan is None or not plan.is_active:
             raise PlanNotFoundError()
-        tenant = Tenant(**data.model_dump())
+        payload = data.model_dump()
+        payload["slug"] = await self._unique_slug(data.slug or data.name)
+        tenant = Tenant(**payload)
         try:
             return await self._tenants.add(tenant)
         except IntegrityError as exc:
             raise ConflictError("Tenant name already exists") from exc
+
+    async def _unique_slug(self, seed: str) -> str:
+        """Slugifica `seed`; si ya existe, añade un sufijo corto hasta encontrar
+        uno libre (colisión esperable con nombres de empresa parecidos)."""
+        base = slugify(seed)
+        candidate = base
+        suffix = 1
+        while await self._tenants.get_by_slug(candidate) is not None:
+            suffix += 1
+            candidate = f"{base}-{suffix}"
+        return candidate
 
     async def get_tenant(self, tenant_id: UUID) -> Tenant:
         tenant = await self._tenants.get(tenant_id)

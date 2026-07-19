@@ -15,6 +15,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security.keycloak import Role
+from app.modules.ai.queue import JobQueuePort
 from app.modules.candidates.exceptions import CandidateNotFoundError
 from app.modules.candidates.models import Candidate, CandidateNote, CandidateState, StateTrigger
 from app.modules.candidates.repository import CandidateRepository
@@ -93,12 +94,13 @@ def _evaluation_note_body(
 
 
 class InterviewService:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, queue: JobQueuePort | None = None) -> None:
         self._session = session
         self._interviews = InterviewRepository(session)
         self._evaluations = EvaluationRepository(session)
         self._candidates = CandidateRepository(session)
         self._users = UserRepository(session)
+        self._queue = queue
 
     # ------------------------------------------------------------------ #
     # Agenda (staff)
@@ -299,7 +301,7 @@ class InterviewService:
             )
         candidate = await self._candidates.get(tenant_id, interview.candidate_id)
         if candidate is not None:
-            await RulesEngine(self._session).on_state_changed(candidate)
+            await RulesEngine(self._session, queue=self._queue).on_state_changed(candidate)
 
         logger.info(
             "interview_evaluated",

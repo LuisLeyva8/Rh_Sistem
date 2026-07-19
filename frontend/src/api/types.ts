@@ -198,8 +198,9 @@ export type ConditionLeaf = Schemas['ConditionLeaf'];
 export type ConditionGroup = Schemas['ConditionGroup'];
 export type TransitionStateAction = Schemas['TransitionStateAction'];
 export type AdvanceWorkflowAction = Schemas['AdvanceWorkflowAction'];
+export type AnalyzeCvAction = Schemas['AnalyzeCvAction'];
 export type SendMessageAction = Schemas['SendMessageAction'];
-export type RuleAction = TransitionStateAction | AdvanceWorkflowAction | SendMessageAction;
+export type RuleAction = TransitionStateAction | AdvanceWorkflowAction | AnalyzeCvAction | SendMessageAction;
 export type RuleCondition = ConditionLeaf | ConditionGroup;
 
 export type RankingRead = Schemas['RankingRead'];

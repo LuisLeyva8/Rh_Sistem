@@ -223,7 +223,7 @@ class PortalService:
         )
         # El score ya está persistido: las reglas pueden condicionar sobre
         # psychometric_score (ej. "score > 80 → examen técnico").
-        await RulesEngine(self._session).on_state_changed(candidate)
+        await RulesEngine(self._session, queue=self._queue).on_state_changed(candidate)
 
         await self._notify_staff_result_ready(
             candidate,

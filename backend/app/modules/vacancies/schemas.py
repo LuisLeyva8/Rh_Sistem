@@ -24,6 +24,7 @@ class VacancyCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     area: str | None = None
     department: str | None = None
+    location: str | None = Field(default=None, max_length=200)
     description: str = Field(min_length=1)
     requirements: str | None = None
     salary_min: Decimal | None = Field(default=None, ge=0)
@@ -36,6 +37,7 @@ class VacancyCreate(BaseModel):
     technologies: list[str] = Field(default_factory=list)
     positions_count: int = Field(default=1, ge=1)
     source: RecruitmentSource = RecruitmentSource.MANUAL
+    is_public: bool = False
     opens_at: datetime | None = None
     closes_at: datetime | None = None
     assigned_recruiter_id: UUID | None = None
@@ -56,6 +58,7 @@ class VacancyUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     area: str | None = None
     department: str | None = None
+    location: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, min_length=1)
     requirements: str | None = None
     salary_min: Decimal | None = Field(default=None, ge=0)
@@ -68,6 +71,7 @@ class VacancyUpdate(BaseModel):
     technologies: list[str] | None = None
     positions_count: int | None = Field(default=None, ge=1)
     source: RecruitmentSource | None = None
+    is_public: bool | None = None
     status: VacancyStatus | None = None
     opens_at: datetime | None = None
     closes_at: datetime | None = None
@@ -85,6 +89,7 @@ class VacancyRead(BaseModel):
     title: str
     area: str | None
     department: str | None
+    location: str | None
     description: str
     requirements: str | None
     salary_min: Decimal | None
@@ -97,6 +102,7 @@ class VacancyRead(BaseModel):
     technologies: list[str]
     positions_count: int
     source: RecruitmentSource
+    is_public: bool
     status: VacancyStatus
     opens_at: datetime | None
     closes_at: datetime | None

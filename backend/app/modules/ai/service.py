@@ -19,6 +19,7 @@ from app.core.storage import StoragePort
 from app.modules.ai.llm import LLMPort
 from app.modules.ai.models import AiOperation, TenantUsageMetric
 from app.modules.ai.prompts import CV_ANALYSIS_PROMPT, render_prompt
+from app.modules.ai.queue import get_job_queue
 from app.modules.ai.repository import UsageMetricRepository
 from app.modules.ai.schemas import CV_ANALYSIS_SCHEMA, CvAnalysis
 from app.modules.candidates.models import CandidateNote
@@ -209,7 +210,7 @@ async def run_cv_analysis(
         comment="Análisis IA del CV completado",
         passing_key="min_match_score",
     )
-    await RulesEngine(session).on_state_changed(candidate)
+    await RulesEngine(session, queue=get_job_queue()).on_state_changed(candidate)
 
     logger.info(
         "cv_analysis_completed",

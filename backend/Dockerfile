@@ -16,8 +16,8 @@ COPY alembic.ini ./
 # de site-packages y el hot-reload era ilusorio).
 RUN pip install --no-cache-dir -e .
 
-COPY start.sh ./
-RUN chmod +x start.sh
+COPY start.sh start_worker.sh ./
+RUN chmod +x start.sh start_worker.sh
 
 EXPOSE 8000
 

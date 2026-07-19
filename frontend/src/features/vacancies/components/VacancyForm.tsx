@@ -25,6 +25,7 @@ const vacancySchema = z
     title: z.string().trim().min(1, 'El título es obligatorio').max(200, 'Máximo 200 caracteres'),
     area: z.string(),
     department: z.string(),
+    location: z.string(),
     description: z.string().trim().min(1, 'La descripción es obligatoria'),
     requirements: z.string(),
     salary_min: numericText,
@@ -40,7 +41,17 @@ const vacancySchema = z
     competencies: z.string(),
     technologies: z.string(),
     positions_count: z.string().regex(/^[1-9]\d*$/, 'Debe ser un entero mayor a 0'),
-    source: z.enum(['indeed', 'occ', 'computrabajo', 'linkedin', 'internal', 'facebook', 'manual']),
+    source: z.enum([
+      'indeed',
+      'occ',
+      'computrabajo',
+      'linkedin',
+      'internal',
+      'facebook',
+      'manual',
+      'public_board',
+    ]),
+    is_public: z.boolean(),
     opens_at: z.string(),
     closes_at: z.string(),
     assigned_recruiter_id: z.string(),
@@ -68,6 +79,7 @@ function toPayload(values: VacancyFormValues): VacancyCreate {
     title: values.title,
     area: values.area.trim() || null,
     department: values.department.trim() || null,
+    location: values.location.trim() || null,
     description: values.description,
     requirements: values.requirements.trim() || null,
     salary_min: values.salary_min === '' ? null : Number(values.salary_min),
@@ -80,6 +92,7 @@ function toPayload(values: VacancyFormValues): VacancyCreate {
     technologies: splitList(values.technologies),
     positions_count: Number(values.positions_count),
     source: values.source,
+    is_public: values.is_public,
     opens_at: values.opens_at ? `${values.opens_at}T00:00:00` : null,
     closes_at: values.closes_at ? `${values.closes_at}T00:00:00` : null,
     assigned_recruiter_id: values.assigned_recruiter_id || null,
@@ -92,6 +105,7 @@ function toFormValues(vacancy?: VacancyRead): VacancyFormValues {
     title: vacancy?.title ?? '',
     area: vacancy?.area ?? '',
     department: vacancy?.department ?? '',
+    location: vacancy?.location ?? '',
     description: vacancy?.description ?? '',
     requirements: vacancy?.requirements ?? '',
     salary_min: vacancy?.salary_min != null ? String(vacancy.salary_min) : '',
@@ -104,6 +118,7 @@ function toFormValues(vacancy?: VacancyRead): VacancyFormValues {
     technologies: (vacancy?.technologies ?? []).join(', '),
     positions_count: String(vacancy?.positions_count ?? 1),
     source: vacancy?.source ?? 'manual',
+    is_public: vacancy?.is_public ?? false,
     opens_at: vacancy?.opens_at ? vacancy.opens_at.slice(0, 10) : '',
     closes_at: vacancy?.closes_at ? vacancy.closes_at.slice(0, 10) : '',
     assigned_recruiter_id: vacancy?.assigned_recruiter_id ?? '',
@@ -153,6 +168,12 @@ export function VacancyForm({ vacancy, onSubmit, submitting, onCancel }: Vacancy
           placeholder="Ej. Ingeniería de Software"
           error={errors.department?.message}
           {...register('department')}
+        />
+        <TextField
+          label="Ubicación"
+          placeholder="Ej. Ciudad de México"
+          error={errors.location?.message}
+          {...register('location')}
         />
       </div>
 
@@ -257,6 +278,24 @@ export function VacancyForm({ vacancy, onSubmit, submitting, onCancel }: Vacancy
         <TextField label="Fecha de apertura" type="date" error={errors.opens_at?.message} {...register('opens_at')} />
         <TextField label="Fecha de cierre" type="date" error={errors.closes_at?.message} {...register('closes_at')} />
       </div>
+
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[var(--rc-accent)] focus:ring-[var(--rc-accent)]"
+          {...register('is_public')}
+        />
+        <span>
+          <span className="font-medium text-[var(--rc-subtitle-color)]">
+            Publicar en la bolsa de trabajo pública
+          </span>
+          <span className="block text-xs text-slate-500">
+            Aparecerá en /empleos sin necesidad de cuenta, siempre que la vacante esté{' '}
+            <strong>abierta</strong> y tu empresa acepte postulaciones públicas (ver Configuración
+            → Perfil público).
+          </span>
+        </span>
+      </label>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField

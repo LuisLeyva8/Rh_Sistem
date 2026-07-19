@@ -12,7 +12,7 @@ export function ChangePasswordPage({ onSuccess }: ChangePasswordPageProps) {
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
           <span className="text-2xl font-bold text-slate-800">
-            RH<span className="text-indigo-600">·</span>Connect
+            RH<span className="text-indigo-600">·</span>Talent.net
           </span>
           <p className="mt-1 text-sm text-slate-500">Debes cambiar tu contraseña para continuar</p>
         </div>
@@ -20,7 +20,7 @@ export function ChangePasswordPage({ onSuccess }: ChangePasswordPageProps) {
           <ChangePasswordForm onSuccess={onSuccess} />
           <button
             type="button"
-            onClick={() => void logout().then(() => window.location.assign('/'))}
+            onClick={() => void logout().then(() => window.location.assign('/login'))}
             className="mt-4 w-full text-center text-sm text-slate-500 hover:text-slate-700"
           >
             Cancelar y cerrar sesión

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 import { api } from './api/client';
 import { portalRouter } from './app/portalRouter';
+import { publicSiteRouter } from './app/publicSiteRouter';
 import { router } from './app/router';
 import { Providers } from './app/providers';
 import { ChangePasswordPage } from './auth/ChangePasswordPage';
@@ -12,6 +13,10 @@ import { LoginPage } from './auth/LoginPage';
 import { VerifyEmailPage } from './auth/VerifyEmailPage';
 import { ToastProvider } from './shared/components/Toast';
 import './index.css';
+// Editor de perfil público (features/public-profile-editor): estilos base
+// de react-grid-layout/react-resizable (manijas de resize + cursores).
+import 'react-grid-layout/css/styles.css';
+import 'react-resizable/css/styles.css';
 
 type Status = 'loading' | 'authenticated' | 'unauthenticated' | 'must-change-password' | 'error';
 
@@ -74,8 +79,14 @@ const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No se encontró el elemento #root');
 
 const root = createRoot(rootElement);
-const isPortal = window.location.pathname.startsWith('/portal');
-const isVerifyEmail = window.location.pathname.startsWith('/verify-email');
+const { pathname } = window.location;
+const isPortal = pathname.startsWith('/portal');
+const isVerifyEmail = pathname.startsWith('/verify-email');
+// Landing pública + bolsa de trabajo + perfil de empresa: sin Keycloak, sin
+// cuenta. Solo la raíz exacta '/' (no cualquier prefijo) para no atropellar
+// las rutas internas de `router` (dashboard, vacancies, etc. cuelgan de '/'
+// dentro de InternalApp — ver app/router.tsx).
+const isPublicSite = pathname === '/' || pathname.startsWith('/empleos') || pathname.startsWith('/empresas');
 
 // Enlace de verificación de correo: pantalla pública, sin Keycloak (la
 // cuenta sigue deshabilitada hasta canjear el token).
@@ -94,6 +105,15 @@ if (isVerifyEmail) {
         <ToastProvider>
           <RouterProvider router={portalRouter} />
         </ToastProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+} else if (isPublicSite) {
+  const publicQueryClient = new QueryClient();
+  root.render(
+    <StrictMode>
+      <QueryClientProvider client={publicQueryClient}>
+        <RouterProvider router={publicSiteRouter} />
       </QueryClientProvider>
     </StrictMode>,
   );

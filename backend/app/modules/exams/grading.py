@@ -20,6 +20,7 @@ from app.core.security.keycloak import Role
 from app.modules.ai.llm import LLMPort, LLMUnavailableError
 from app.modules.ai.models import AiOperation, TenantUsageMetric
 from app.modules.ai.prompts import EXAM_GRADING_PROMPT, render_prompt
+from app.modules.ai.queue import get_job_queue
 from app.modules.ai.repository import UsageMetricRepository
 from app.modules.candidates.models import Candidate
 from app.modules.candidates.repository import CandidateRepository
@@ -75,7 +76,7 @@ async def apply_graded_effects(
         score=float(result.score) if result.score is not None else None,
         comment=f"Examen técnico '{result.exam_title}' calificado",
     )
-    await RulesEngine(session).on_state_changed(candidate)
+    await RulesEngine(session, queue=get_job_queue()).on_state_changed(candidate)
 
     staff = await UserRepository(session).list_by_roles(
         result.tenant_id, [Role.TENANT_ADMIN, Role.RH]

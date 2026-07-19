@@ -38,6 +38,7 @@ export type ActionType = RuleAction['type'];
 export const ACTION_TYPE_LABELS: Record<ActionType, string> = {
   transition_state: 'Cambiar estado del candidato',
   advance_workflow: 'Avanzar workflow',
+  analyze_cv: 'Analizar CV con IA',
   send_message: 'Enviar mensaje',
 };
 

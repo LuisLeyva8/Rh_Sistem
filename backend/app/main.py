@@ -25,12 +25,14 @@ from app.modules.audit.router import router as audit_router
 from app.modules.candidate_portal.router import router as candidate_portal_router
 from app.modules.candidates.router import interviewer_scoped_router as candidates_interviewer_router
 from app.modules.candidates.router import router as candidates_router
+from app.modules.company_profile.self_router import router as company_profile_router
 from app.modules.documents.router import router as documents_router
 from app.modules.exams.router import assignment_router as exam_assignment_router
 from app.modules.exams.router import review_router as exam_review_router
 from app.modules.exams.router import router as exams_router
 from app.modules.interviews.router import interviewer_router as interviews_interviewer_router
 from app.modules.interviews.router import router as interviews_router
+from app.modules.job_applications.router import router as job_applications_router
 from app.modules.messaging.router import router as messages_router
 from app.modules.messaging.router import templates_router as message_templates_router
 from app.modules.proctoring.router import portal_router as proctoring_portal_router
@@ -38,6 +40,7 @@ from app.modules.proctoring.router import router as proctoring_router
 from app.modules.psychometrics.router import admin_router as psychometrics_admin_router
 from app.modules.psychometrics.router import assignment_router as psychometrics_assign_router
 from app.modules.psychometrics.router import router as psychometrics_router
+from app.modules.public.router import router as public_router
 from app.modules.rules.router import router as rules_router
 from app.modules.tenants.router import router as tenants_admin_router
 from app.modules.tenants.self_router import router as tenant_self_router
@@ -93,10 +96,12 @@ def create_app() -> FastAPI:
     app.include_router(users_router)
     app.include_router(tenants_admin_router)
     app.include_router(tenant_self_router)
+    app.include_router(company_profile_router)
     app.include_router(vacancies_router)
     app.include_router(vacancies_interviewer_router)
     app.include_router(candidates_router)
     app.include_router(candidates_interviewer_router)
+    app.include_router(job_applications_router)
     app.include_router(workflows_router)
     app.include_router(candidate_workflow_router)
     app.include_router(rules_router)
@@ -104,6 +109,7 @@ def create_app() -> FastAPI:
     app.include_router(psychometrics_router)
     app.include_router(psychometrics_assign_router)
     app.include_router(candidate_portal_router)
+    app.include_router(public_router)
     app.include_router(documents_router)
     app.include_router(ai_router)
     app.include_router(exams_router)

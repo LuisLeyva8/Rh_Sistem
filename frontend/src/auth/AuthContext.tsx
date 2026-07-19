@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       hasRole: (...roles) => roles.some((role) => user?.roles.includes(role) ?? false),
-      logout: () => void logoutSession().then(() => window.location.assign('/')),
+      logout: () => void logoutSession().then(() => window.location.assign('/login')),
     }),
     [user],
   );

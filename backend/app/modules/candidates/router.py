@@ -8,6 +8,7 @@ from app.core.pagination import Page, PageParams
 from app.core.security.dependencies import CurrentTenantId, require_role
 from app.core.security.keycloak import Role
 from app.db.session import TenantScopedSession
+from app.modules.ai.queue import JobQueuePort, get_job_queue
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.schemas import (
     CandidateCreate,
@@ -49,14 +50,16 @@ interviewer_scoped_router = APIRouter(
 PageQuery = Annotated[PageParams, Query()]
 
 
-def _service(session: TenantScopedSession) -> CandidateService:
+def _service(
+    session: TenantScopedSession, queue: Annotated[JobQueuePort, Depends(get_job_queue)]
+) -> CandidateService:
     workflow_engine = WorkflowEngine(session)
     return CandidateService(
         CandidateRepository(session),
         VacancyRepository(session),
         workflow_engine=workflow_engine,
         workflow_templates=WorkflowTemplateRepository(session),
-        rules_engine=RulesEngine(session, workflow_engine),
+        rules_engine=RulesEngine(session, workflow_engine, queue),
         message_service=MessageService(session),
     )
 

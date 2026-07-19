@@ -11,6 +11,7 @@ import { PageHeader } from '../../../shared/components/PageHeader';
 import { Skeleton } from '../../../shared/components/Skeleton';
 import { useToast } from '../../../shared/components/Toast';
 import { formatDate, formatMoney } from '../../../shared/utils/labels';
+import { JobApplicationsSection } from '../components/JobApplicationsSection';
 import { VacancyExamsSection } from '../components/VacancyExamsSection';
 import { VacancyStatusBadge } from '../components/VacancyStatusBadge';
 import { useUpdateVacancy, useVacancy } from '../hooks/useVacancies';
@@ -148,6 +149,7 @@ export function VacancyDetailPage() {
               </div>
             </section>
           )}
+          {vacancy.is_public && <JobApplicationsSection vacancyId={vacancy.id} />}
           <VacancyExamsSection vacancyId={vacancy.id} />
         </div>
 
@@ -170,6 +172,8 @@ export function VacancyDetailPage() {
             />
             <Field label="Posiciones" value={vacancy.positions_count} />
             <Field label="Origen" value={SOURCE_LABELS[vacancy.source]} />
+            <Field label="Ubicación" value={vacancy.location ?? '—'} />
+            <Field label="Bolsa de trabajo pública" value={vacancy.is_public ? 'Publicada' : 'No publicada'} />
             <Field label="Apertura" value={formatDate(vacancy.opens_at)} />
             <Field label="Cierre" value={formatDate(vacancy.closes_at)} />
             <Field label="Creada" value={formatDate(vacancy.created_at)} />

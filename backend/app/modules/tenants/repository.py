@@ -43,6 +43,10 @@ class TenantRepository:
     async def get(self, tenant_id: UUID) -> Tenant | None:
         return await self._session.get(Tenant, tenant_id)
 
+    async def get_by_slug(self, slug: str) -> Tenant | None:
+        result = await self._session.scalars(select(Tenant).where(Tenant.slug == slug))
+        return result.first()
+
     async def list(self, *, limit: int, offset: int) -> tuple[list[Tenant], int]:
         total = await self._session.scalar(select(func.count()).select_from(Tenant))
         result = await self._session.scalars(

@@ -24,6 +24,15 @@ class AdvanceWorkflowAction(BaseModel):
     type: Literal["advance_workflow"]
 
 
+class AnalyzeCvAction(BaseModel):
+    """(Re)encola el análisis IA del CV — el mismo job que dispara la subida
+    de CV o el botón manual `POST /ai-analysis`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["analyze_cv"]
+
+
 class SendMessageAction(BaseModel):
     """Acción de mensajería: en la Fase 4 solo queda registrada en la
     bitácora (outcome `skipped`); el envío real llega con la Fase 8."""
@@ -36,7 +45,7 @@ class SendMessageAction(BaseModel):
 
 
 RuleAction = Annotated[
-    Union[TransitionStateAction, AdvanceWorkflowAction, SendMessageAction],  # noqa: UP007
+    Union[TransitionStateAction, AdvanceWorkflowAction, AnalyzeCvAction, SendMessageAction],  # noqa: UP007
     Field(discriminator="type"),
 ]
 

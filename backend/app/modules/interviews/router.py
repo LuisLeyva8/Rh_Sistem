@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from app.core.security.dependencies import CurrentTenantId, require_role
 from app.core.security.keycloak import Role
 from app.db.session import TenantScopedSession
+from app.modules.ai.queue import JobQueuePort, get_job_queue
 from app.modules.interviews.schemas import (
     EvaluationCreate,
     EvaluationRead,
@@ -27,8 +28,10 @@ router = APIRouter(
 )
 
 
-def _service(session: TenantScopedSession) -> InterviewService:
-    return InterviewService(session)
+def _service(
+    session: TenantScopedSession, queue: Annotated[JobQueuePort, Depends(get_job_queue)]
+) -> InterviewService:
+    return InterviewService(session, queue)
 
 
 ServiceDep = Annotated[InterviewService, Depends(_service)]

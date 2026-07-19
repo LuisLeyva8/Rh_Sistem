@@ -20,6 +20,7 @@ from sqlalchemy import select, text
 
 from app.core.config import get_settings
 from app.db.session import get_sessionmaker
+from app.modules.ai.queue import get_job_queue
 from app.modules.messaging.adapters import get_message_sender
 from app.modules.messaging.delivery import deliver_queued
 from app.modules.messaging.models import Message, MessageStatus
@@ -51,7 +52,9 @@ async def evaluate_schedule_rules(ctx: dict[str, Any]) -> int:
                     text("SELECT set_config('app.current_tenant', :tenant_id, true)"),
                     {"tenant_id": str(tenant_id)},
                 )
-                executed = await RulesEngine(session).run_schedule_rules(tenant_id)
+                executed = await RulesEngine(
+                    session, queue=get_job_queue()
+                ).run_schedule_rules(tenant_id)
                 total += executed
         except Exception:  # noqa: BLE001 - un tenant con error no frena a los demás
             logger.exception("schedule_rules_tenant_failed", tenant_id=str(tenant_id))

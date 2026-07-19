@@ -56,6 +56,10 @@ class Tenant(TimestampMixin, Base):
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(Text, unique=True)
+    # Identificador URL-safe para el perfil público de empresa y filtros de
+    # la bolsa de trabajo (/empresas/{slug}). Autogenerado del nombre al
+    # crear el tenant; editable por el tenant_admin vía self-service.
+    slug: Mapped[str] = mapped_column(Text, unique=True)
     legal_name: Mapped[str | None] = mapped_column(Text)
     logo_url: Mapped[str | None] = mapped_column(Text)
     primary_color: Mapped[str | None] = mapped_column(Text)

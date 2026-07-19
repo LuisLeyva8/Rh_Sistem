@@ -28,9 +28,11 @@ from app.modules.audit import models as _audit_models  # noqa: F401
 from app.modules.candidate_portal import models as _portal_models  # noqa: F401
 from app.modules.candidate_portal.security import CurrentCandidate, get_portal_session
 from app.modules.candidates import models as _candidates_models  # noqa: F401
+from app.modules.company_profile import models as _company_profile_models  # noqa: F401
 from app.modules.documents import models as _documents_models  # noqa: F401
 from app.modules.exams import models as _exams_models  # noqa: F401
 from app.modules.interviews import models as _interviews_models  # noqa: F401
+from app.modules.job_applications import models as _job_applications_models  # noqa: F401
 from app.modules.messaging import models as _messaging_models  # noqa: F401
 from app.modules.messaging.adapters import get_message_sender
 from app.modules.proctoring import models as _proctoring_models  # noqa: F401
@@ -94,7 +96,8 @@ async def db_sessionmaker() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
                 "psychometric_test, "
                 "rule_execution_log, rule, workflow_instance_step, workflow_instance, "
                 "workflow_template_block, workflow_template, "
-                "candidate_note, candidate_state_history, candidate, vacancy, "
+                "candidate_note, candidate_state_history, candidate, "
+                "job_application, tenant_public_profile, vacancy, "
                 "app_user, tenant, subscription_plan CASCADE"
             )
         )
