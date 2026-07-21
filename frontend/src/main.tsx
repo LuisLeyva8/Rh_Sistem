@@ -113,7 +113,9 @@ if (isVerifyEmail) {
   root.render(
     <StrictMode>
       <QueryClientProvider client={publicQueryClient}>
-        <RouterProvider router={publicSiteRouter} />
+        <ToastProvider>
+          <RouterProvider router={publicSiteRouter} />
+        </ToastProvider>
       </QueryClientProvider>
     </StrictMode>,
   );

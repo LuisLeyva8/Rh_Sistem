@@ -1,6 +1,7 @@
-import { Briefcase, Building2, MapPin } from 'lucide-react';
+import { Briefcase, Building2, MapPin, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useToast } from '../../../shared/components/Toast';
 import { formatDate, formatMoney } from '../../../shared/utils/labels';
 import {
   CONTRACT_TYPE_LABELS,
@@ -15,6 +16,17 @@ export function JobDetailPage() {
   const { vacancyId = '' } = useParams();
   const { data: job, isLoading, isError } = usePublicJob(vacancyId);
   const [applying, setApplying] = useState(false);
+  const { toast } = useToast();
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('success', 'Enlace copiado al portapapeles');
+    } catch {
+      toast('error', 'No se pudo copiar el enlace');
+    }
+  };
 
   return (
     <PublicLayout>
@@ -80,13 +92,24 @@ export function JobDetailPage() {
             </p>
             <p className="text-xs text-slate-400">Publicada {formatDate(job.created_at)}</p>
 
-            <button
-              type="button"
-              onClick={() => setApplying(true)}
-              className="mt-6 rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
-            >
-              Postularme
-            </button>
+            <div className="mt-6 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setApplying(true)}
+                className="rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+              >
+                Postularme
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                title="Copiar enlace de la vacante"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Share2 className="h-4 w-4" aria-hidden />
+                Compartir
+              </button>
+            </div>
 
             <div className="mt-8 space-y-6">
               <div>
